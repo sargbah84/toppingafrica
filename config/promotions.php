@@ -13,6 +13,10 @@
 | `boost_budget` is the paid-ads spend (in cents) included in a package; it
 | is shown to buyers so they know how much of the price goes to ad reach.
 |
+| `regular_price` (optional) marks a package as discounted: `price` is what
+| is charged, and the regular price is shown struck through beside it.
+| Remove `regular_price` to end the sale.
+|
 */
 
 return [
@@ -29,7 +33,8 @@ return [
     'packages' => [
         'starter' => [
             'name' => 'Starter Post',
-            'price' => 2900,
+            'price' => 2000,
+            'regular_price' => 2900, // 30% off
             'tagline' => 'Try us out — get your release on the record.',
             'turnaround' => '5 business days',
             'boost_budget' => 0,
@@ -42,7 +47,8 @@ return [
         ],
         'feature' => [
             'name' => 'Feature Story',
-            'price' => 7900,
+            'price' => 5500,
+            'regular_price' => 7900, // 30% off
             'tagline' => 'A full editorial feature, shared with our Facebook community.',
             'turnaround' => '3 business days',
             'boost_budget' => 0,
@@ -55,7 +61,8 @@ return [
         ],
         'boost' => [
             'name' => 'Social Boost',
-            'price' => 17900,
+            'price' => 12500,
+            'regular_price' => 17900, // 30% off
             'tagline' => 'Your feature, pushed to a wider audience with paid reach.',
             'turnaround' => '3 business days',
             'boost_budget' => 5000,
@@ -69,7 +76,8 @@ return [
         ],
         'spotlight' => [
             'name' => 'Spotlight',
-            'price' => 39900,
+            'price' => 27900,
+            'regular_price' => 39900, // 30% off
             'tagline' => 'The full treatment — video, social, homepage and a results report.',
             'turnaround' => '5–7 business days',
             'boost_budget' => 7500,
@@ -126,7 +134,8 @@ return [
     'sponsored_packages' => [
         'sponsored_article' => [
             'name' => 'Sponsored Article',
-            'price' => 9900,
+            'price' => 4900,
+            'regular_price' => 9900, // 50% off
             'tagline' => 'Your own article, published on Topping Africa.',
             'turnaround' => '3 business days after payment',
             'max_words' => 1200,
@@ -139,7 +148,8 @@ return [
         ],
         'sponsored_article_plus' => [
             'name' => 'Sponsored Article + Social',
-            'price' => 14900,
+            'price' => 7400,
+            'regular_price' => 14900, // 50% off
             'tagline' => 'Your article, shared with our Facebook community.',
             'turnaround' => '3 business days after payment',
             'max_words' => 1500,

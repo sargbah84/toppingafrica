@@ -151,7 +151,7 @@ class PromotionTest extends TestCase
 
         $this->assertSame('inquiry', $promotion->status);
         $this->assertNull($promotion->paid_at);
-        $this->assertSame(17900 + 3900, $promotion->amount);
+        $this->assertSame(config('promotions.packages.boost.price') + config('promotions.addons.rush.price'), $promotion->amount);
         $this->assertSame(['rush'], $promotion->addons);
         $this->assertSame(['instagram' => 'https://instagram.com/danny'], $promotion->links);
         $this->assertMatchesRegularExpression('/^TA-[A-Z0-9]{6}$/', $promotion->reference);
@@ -188,7 +188,7 @@ class PromotionTest extends TestCase
         $pricing = new PromotionPricing;
 
         $this->assertSame(['rush'], $pricing->sanitizeAddons('spotlight', ['youtube_video', 'rush', 'rush', 'nope']));
-        $this->assertSame(39900 + 3900, $pricing->total('spotlight', ['youtube_video', 'rush']));
+        $this->assertSame(config('promotions.packages.spotlight.price') + config('promotions.addons.rush.price'), $pricing->total('spotlight', ['youtube_video', 'rush']));
     }
 
     public function test_store_requires_rights_and_terms(): void

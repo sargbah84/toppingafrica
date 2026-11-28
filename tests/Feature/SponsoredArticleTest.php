@@ -110,7 +110,7 @@ class SponsoredArticleTest extends TestCase
 
         $submission = PromotionRequest::sole();
         $this->assertSame('inquiry', $submission->status);
-        $this->assertSame(9900, $submission->amount);
+        $this->assertSame(config('promotions.sponsored_packages.sponsored_article.price'), $submission->amount);
         $this->assertSame([], $submission->addons);
         $this->assertSame($user->id, $submission->user_id);
         $this->assertSame('lauren@example.com', $submission->email);
@@ -160,7 +160,7 @@ class SponsoredArticleTest extends TestCase
             ->post('/promote/sponsored-article', $this->validPayload(['package' => 'sponsored_article_plus', 'article_body' => $long]))
             ->assertSessionHasNoErrors();
 
-        $this->assertSame(14900, PromotionRequest::sole()->amount);
+        $this->assertSame(config('promotions.sponsored_packages.sponsored_article_plus.price'), PromotionRequest::sole()->amount);
     }
 
     public function test_sponsored_packages_cannot_be_bought_through_the_promote_form(): void

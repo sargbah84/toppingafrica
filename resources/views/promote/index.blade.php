@@ -78,6 +78,10 @@
                     <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 mb-4 min-h-[2.5rem]">{{ $package['tagline'] }}</p>
                     <p class="mb-1">
                         <span class="text-4xl font-black text-gray-900 dark:text-white">{{ \App\Models\PromotionRequest::formatMoney($package['price']) }}</span>
+                        @if(!empty($package['regular_price']))
+                            <span class="ml-1 text-lg font-semibold text-gray-400 line-through">{{ \App\Models\PromotionRequest::formatMoney($package['regular_price']) }}</span>
+                            <span class="ml-1 align-middle px-2 py-0.5 rounded-full bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 text-xs font-bold">Save {{ (int) floor(100 - $package['price'] / $package['regular_price'] * 100) }}%</span>
+                        @endif
                     </p>
                     <p class="text-xs text-gray-500 dark:text-gray-400 mb-5">Delivered in {{ $package['turnaround'] }}</p>
                     <ul class="space-y-2 mb-6 flex-1">
@@ -146,6 +150,10 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 mb-4 min-h-[2.5rem]">{{ $package['tagline'] }}</p>
                 <p class="mb-1">
                     <span class="text-4xl font-black text-gray-900 dark:text-white">{{ \App\Models\PromotionRequest::formatMoney($package['price']) }}</span>
+                        @if(!empty($package['regular_price']))
+                            <span class="ml-1 text-lg font-semibold text-gray-400 line-through">{{ \App\Models\PromotionRequest::formatMoney($package['regular_price']) }}</span>
+                            <span class="ml-1 align-middle px-2 py-0.5 rounded-full bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 text-xs font-bold">Save {{ (int) floor(100 - $package['price'] / $package['regular_price'] * 100) }}%</span>
+                        @endif
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mb-5">Published within {{ $package['turnaround'] }}</p>
                 <ul class="space-y-2 mb-6 flex-1">

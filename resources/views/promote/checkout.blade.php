@@ -148,6 +148,9 @@
                             <input type="radio" value="{{ $key }}" x-model="package" @change="dropExcluded()"
                                    class="border-gray-300 dark:border-gray-600 text-primary focus:ring-primary">
                             <span class="flex-1 text-sm font-semibold text-gray-900 dark:text-white">{{ $package['name'] }}</span>
+                            @if(!empty($package['regular_price']))
+                                <span class="text-xs text-gray-400 line-through">{{ \App\Models\PromotionRequest::formatMoney($package['regular_price']) }}</span>
+                            @endif
                             <span class="text-sm font-bold text-gray-900 dark:text-white">{{ \App\Models\PromotionRequest::formatMoney($package['price']) }}</span>
                         </label>
                     @endforeach
