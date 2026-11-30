@@ -40,7 +40,7 @@ final class CreatorWebVerifier
         }
 
         $knownFor = trim((string) $knownFor);
-        $cacheKey = 'creator-web-verify:v2:'.md5(mb_strtolower($name.'|'.$knownFor));
+        $cacheKey = 'creator-web-verify:v3:'.md5(mb_strtolower($name.'|'.$knownFor));
 
         $cached = Cache::get($cacheKey);
         if (is_bool($cached)) {
@@ -52,10 +52,23 @@ final class CreatorWebVerifier
             return false; // request failed — don't cache, allow a later retry
         }
 
-        $verified = $this->hasEvidence($name, $knownFor, $result);
+        $verified = $this->findEvidence($name, $knownFor, $result) !== null;
         Cache::put($cacheKey, $verified, now()->addDays(30));
 
         return $verified;
+    }
+
+    /**
+     * Uncached: the evidence that would verify this person ('knowledge panel'
+     * or the matching URL), or null. For auditing decisions.
+     */
+    public function evidence(string $name, ?string $knownFor = null): ?string
+    {
+        $name = self::cleanName($name);
+        $knownFor = trim((string) $knownFor);
+        $result = $name === '' ? null : $this->search(trim('"'.$name.'" '.$knownFor));
+
+        return $result === null ? null : $this->findEvidence($name, $knownFor, $result);
     }
 
     /**
@@ -73,13 +86,13 @@ final class CreatorWebVerifier
     /**
      * @param  array<string, mixed>  $result  Serper /search response
      */
-    private function hasEvidence(string $name, string $knownFor, array $result): bool
+    private function findEvidence(string $name, string $knownFor, array $result): ?string
     {
         $needle = mb_strtolower($name);
 
         $kgTitle = mb_strtolower((string) ($result['knowledgeGraph']['title'] ?? ''));
         if ($kgTitle !== '' && str_contains($kgTitle, $needle)) {
-            return true;
+            return 'knowledge panel';
         }
 
         // A name alone proves nothing — common names ("Kofi Mensah") belong to
@@ -90,8 +103,15 @@ final class CreatorWebVerifier
         // fail because their company/role only exists in the article.
         $terms = self::distinctiveTerms($knownFor);
         if ($terms === []) {
-            return false;
+            return null;
         }
+
+        // A named brand/company ("TrailFreight") is the strongest tie, so when
+        // the article gives one, the evidence must contain it. Otherwise loose
+        // role words coincide easily ("podcast", "fund"), so require two of
+        // them — or the single one when that's all the article gives.
+        $brands = self::brandTerms($knownFor);
+        $required = $brands !== [] ? 1 : min(2, count($terms));
 
         $domains = [];
         foreach ((array) ($result['organic'] ?? []) as $item) {
@@ -102,12 +122,22 @@ final class CreatorWebVerifier
             }
 
             $text = mb_strtolower(($item['title'] ?? '').' '.($item['snippet'] ?? ''));
-            if (str_contains($text, $needle) && Str::contains($text, $terms)) {
-                $domains[$host] = true;
+            if (! str_contains($text, $needle)) {
+                continue;
+            }
+
+            $matched = $brands !== []
+                ? count(array_filter($brands, fn (string $b): bool => str_contains($text, $b)))
+                : count(array_filter($terms, fn (string $t): bool => str_contains($text, $t)));
+
+            if ($matched >= $required) {
+                $domains[$host] ??= (string) $item['link'];
             }
         }
 
-        return count($domains) >= (int) config('blog.creator_discovery.min_verified_domains', 1);
+        return count($domains) >= (int) config('blog.creator_discovery.min_verified_domains', 1)
+            ? (string) reset($domains)
+            : null;
     }
 
     /**
@@ -118,16 +148,81 @@ final class CreatorWebVerifier
      */
     public static function distinctiveTerms(string $knownFor): array
     {
-        $generic = ['the', 'and', 'for', 'with', 'from', 'founder', 'cofounder', 'co-founder', 'creator',
-            'creators', 'ceo', 'owner', 'company', 'startup', 'brand', 'business', 'known', 'popular',
-            'african', 'africa', 'content', 'other'];
-
         $words = preg_split('/[^\p{L}\p{N}\'-]+/u', mb_strtolower($knownFor)) ?: [];
 
         return array_values(array_unique(array_filter(
             $words,
-            fn (string $w): bool => mb_strlen($w) >= 4 && ! in_array($w, $generic, true),
+            fn (string $w): bool => mb_strlen($w) >= 4 && ! self::isGenericWord($w),
         )));
+    }
+
+    /**
+     * Brand/company names in known_for, as whole lowercased phrases: runs of
+     * capitalized words that aren't roles, filler or nationalities.
+     *   "founder of TrailFreight"           -> ["trailfreight"]
+     *   "Founder of Bantu Wax"              -> ["bantu wax"]
+     *   "founder of African Diaspora Goods" -> ["diaspora goods"]
+     *   "Nollywood actress"                 -> ["nollywood"]
+     * Camel-case words ("LedgerPro") always count. Title-Cased phrases
+     * ("Senegalese Founder Connecting Brands") capitalize everything, so there
+     * capitals carry no signal and only camel-case words are trusted.
+     *
+     * @return array<int, string>
+     */
+    public static function brandTerms(string $knownFor): array
+    {
+        $words = preg_split('/[^\p{L}\p{N}\'-]+/u', $knownFor, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $trustCapitals = (bool) array_filter($words, fn (string $w): bool => preg_match('/^\p{Ll}/u', $w) === 1);
+
+        $phrases = [];
+        $run = [];
+        foreach ([...$words, ''] as $w) {
+            $lower = mb_strtolower($w);
+            $camel = preg_match('/^\p{L}+\p{Lu}\p{Ll}/u', $w) === 1; // LedgerPro, SoilSense
+            $capital = $trustCapitals && preg_match('/^\p{Lu}/u', $w) === 1;
+            $isBrandWord = $w !== '' && ($camel || $capital) && ! self::isRoleOrNationality($lower);
+
+            if ($isBrandWord) {
+                $run[] = $lower;
+
+                continue;
+            }
+            if ($run !== [] && mb_strlen(implode(' ', $run)) >= 4) {
+                $phrases[] = implode(' ', $run);
+            }
+            $run = [];
+        }
+
+        return array_values(array_unique($phrases));
+    }
+
+    private static function isGenericWord(string $w): bool
+    {
+        static $weak = ['that', 'this', 'company', 'startup', 'brand', 'brands', 'business', 'known',
+            'popular', 'content', 'other', 'platform', 'diaspora', 'goods', 'products', 'services',
+            'based', 'building', 'builder', 'connecting', 'powering'];
+
+        return in_array($w, $weak, true) || self::isRoleOrNationality($w);
+    }
+
+    /**
+     * Words that describe huge groups of people and so never prove identity:
+     * filler, generic founder/creator roles, regions, and nationalities.
+     */
+    private static function isRoleOrNationality(string $w): bool
+    {
+        static $words = ['the', 'and', 'for', 'with', 'from', 'of', 'at', 'in', 'founder', 'cofounder',
+            'co-founder', 'creator', 'creators', 'ceo', 'owner', 'head', 'south', 'north', 'east', 'west',
+            'africa', 'central'];
+
+        static $nationalities = ['african', 'nigerian', 'ghanaian', 'kenyan', 'senegalese', 'south-african',
+            'zimbabwean', 'ugandan', 'tanzanian', 'rwandan', 'ethiopian', 'egyptian', 'moroccan', 'algerian',
+            'tunisian', 'cameroonian', 'ivorian', 'liberian', 'sierra', 'leonean', 'gambian', 'malian',
+            'zambian', 'malawian', 'namibian', 'botswanan', 'congolese', 'angolan', 'mozambican', 'sudanese',
+            'somali', 'beninese', 'togolese', 'burkinabe', 'guinean', 'gabonese', 'nigerien', 'british',
+            'american', 'french', 'canadian', 'european', 'diasporan'];
+
+        return in_array($w, $words, true) || in_array($w, $nationalities, true);
     }
 
     /**

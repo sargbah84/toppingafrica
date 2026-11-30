@@ -185,6 +185,28 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
     public function test_distinctive_terms_drop_generic_words(): void
     {
         $this->assertSame(['trailfreight'], CreatorWebVerifier::distinctiveTerms('founder of TrailFreight'));
+        $this->assertSame(['musician'], CreatorWebVerifier::distinctiveTerms('Ghanaian musician'));
+    }
+
+    public function test_brand_terms_are_whole_phrases(): void
+    {
+        $this->assertSame(['trailfreight'], CreatorWebVerifier::brandTerms('founder of TrailFreight'));
+        $this->assertSame(['bantu wax'], CreatorWebVerifier::brandTerms('Founder of Bantu Wax'));
+        $this->assertSame(['diaspora goods'], CreatorWebVerifier::brandTerms('founder of African Diaspora Goods'));
+        $this->assertSame(['nollywood'], CreatorWebVerifier::brandTerms('Nollywood actress'));
+        $this->assertSame(['ledgerpro'], CreatorWebVerifier::brandTerms('founder of LedgerPro app'));
+        // Title Case: capitals mean nothing, so no brand is inferred.
+        $this->assertSame([], CreatorWebVerifier::brandTerms('Senegalese Founder Connecting Brands'));
+    }
+
+    public function test_coincidental_single_word_match_is_rejected(): void
+    {
+        // Real stranger with the same name whose page happens to mention "fund".
+        Http::fake(['google.serper.dev/*' => Http::response(['organic' => [
+            ['title' => 'Naledi Dlamini - LinkedIn', 'link' => 'https://za.linkedin.com/in/x', 'snippet' => 'Fund accountant'],
+        ]])]);
+
+        $this->assertFalse(app(CreatorWebVerifier::class)->verify('Naledi Dlamini', 'South African Creator Fund Manager'));
     }
 
     public function test_verifier_accepts_knowledge_panel_and_fails_closed_without_key(): void
