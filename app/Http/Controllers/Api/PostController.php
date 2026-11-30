@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PostResource;
+use App\Jobs\DiscoverPostCreatorsJob;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
@@ -77,6 +78,9 @@ class PostController extends Controller
         $this->syncCategories($post, $validated['categories'] ?? null);
         $this->syncTags($post, $validated['tags'] ?? null);
 
+        // Same creator discovery internal AI posts get, run in the background.
+        DiscoverPostCreatorsJob::dispatch($post->id);
+
         $post->load(['author', 'categories', 'tags']);
 
         return (new PostResource($post))
@@ -100,6 +104,12 @@ class PostController extends Controller
         }
 
         $post->save();
+
+        // Re-run discovery only when the text changed — a status/metadata
+        // PATCH shouldn't spend an AI call.
+        if ($post->wasChanged(['title', 'content'])) {
+            DiscoverPostCreatorsJob::dispatch($post->id);
+        }
 
         // Only touch relations the caller actually sent, so a metadata-only
         // PATCH never wipes existing categories/tags.
