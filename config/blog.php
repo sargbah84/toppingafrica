@@ -244,10 +244,11 @@ return [
         // common short words like "ruth", "tina").
         'min_name_length' => 4,
 
-        // External (API/SEOJama) posts only: a new name must show up on at
-        // least this many independent sites (or have a Google knowledge
-        // panel) before a creator is created. See CreatorWebVerifier.
-        'min_verified_domains' => 2,
+        // External (API/SEOJama) posts only: a new name must appear together
+        // with what the article says they're known for on at least this many
+        // independent sites — social profiles count, so low-profile people
+        // pass (or have a Google knowledge panel). See CreatorWebVerifier.
+        'min_verified_domains' => 1,
 
         // Lowercased denylist of common nouns / stop-words / known-junk names
         // that must never become creators even if the AI emits them. Extend

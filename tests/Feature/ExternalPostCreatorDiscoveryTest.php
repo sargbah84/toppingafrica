@@ -36,20 +36,24 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
     /**
      * @param  array<int, string>  $webDomains  sites whose results mention each searched name
      */
-    private function fakeOpenAi(array $mentioned, array $webDomains = ['wikipedia.org', 'bbc.com']): void
+    /**
+     * @param  array<int, string>  $webDomains  sites whose results mention each searched name
+     * @param  bool  $withContext  whether those results also mention the known_for context
+     */
+    private function fakeOpenAi(array $mentioned, array $webDomains = ['instagram.com'], bool $withContext = true): void
     {
         Http::fake([
             'api.openai.com/*' => Http::response([
                 'choices' => [['message' => ['content' => json_encode(['mentioned_creators' => $mentioned])]]],
                 'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
             ]),
-            'google.serper.dev/*' => function ($request) use ($webDomains) {
-                preg_match('/"([^"]+)"/', $request['q'], $m);
+            'google.serper.dev/*' => function ($request) use ($webDomains, $withContext) {
+                preg_match('/^"([^"]+)"\s*(.*)$/', $request['q'], $m);
 
                 return Http::response(['organic' => array_map(fn ($d) => [
                     'title' => ($m[1] ?? '').' - profile',
                     'link' => "https://{$d}/page",
-                    'snippet' => '',
+                    'snippet' => $withContext ? ($m[2] ?? '') : 'Accountant in Accra.',
                 ], $webDomains)]);
             },
         ]);
@@ -101,7 +105,7 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
         $post = $this->makePost('<p>Iyinoluwa Aboyeji and Burna Boy spoke at the summit.</p>');
 
         $this->fakeOpenAi([
-            ['name' => 'Iyinoluwa Aboyeji', 'category' => 'tech', 'country' => 'Nigeria'],
+            ['name' => 'Iyinoluwa Aboyeji', 'category' => 'tech', 'country' => 'Nigeria', 'known_for' => 'co-founder of Flutterwave'],
             ['name' => 'Burna Boy', 'category' => 'music', 'country' => 'Nigeria'],
         ]);
 
@@ -127,7 +131,7 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
         $post = $this->makePost('<p>Khaby Lame trended again.</p>');
         $post->creators()->attach($manual->id);
 
-        $this->fakeOpenAi([['name' => 'Khaby Lame']]);
+        $this->fakeOpenAi([['name' => 'Khaby Lame', 'known_for' => 'TikTok comedian']]);
 
         app()->call([new DiscoverPostCreatorsJob($post->id), 'handle']);
 
@@ -144,10 +148,12 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
         ]);
         $post = $this->makePost('<p>The founder: Emeka Osei of TrailFreight. Burna Boy performed.</p>');
 
-        // Only our own site and SEOJama "know" the name — fictional example person.
+        // Real strangers share the name, but nothing ties it to "TrailFreight" —
+        // fictional example person.
         $this->fakeOpenAi(
             [['name' => 'Emeka Osei', 'known_for' => 'founder of TrailFreight'], ['name' => 'Burna Boy']],
-            ['toppingafrica.com', 'seojama.com', 'linkedin.com'],
+            ['linkedin.com', 'facebook.com', 'bbc.com'],
+            withContext: false,
         );
 
         app()->call([new DiscoverPostCreatorsJob($post->id), 'handle']);
@@ -155,6 +161,30 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
         $this->assertFalse(Creator::where('slug', 'emeka-osei')->exists());
         // Existing creators still attach without needing web proof.
         $this->assertSame([$existing->id], $post->creators()->pluck('creators.id')->all());
+    }
+
+    public function test_verifier_accepts_low_profile_person_with_one_social_page(): void
+    {
+        Http::fake(['google.serper.dev/*' => Http::response(['organic' => [
+            ['title' => 'Kat Lincoln (@katlincoln) • Instagram', 'link' => 'https://www.instagram.com/katlincoln', 'snippet' => 'Singer. New single out now.'],
+        ]])]);
+
+        $this->assertTrue(app(CreatorWebVerifier::class)->verify('Kat Lincoln', 'South African singer'));
+    }
+
+    public function test_verifier_ignores_echoes_of_the_article_itself(): void
+    {
+        Http::fake(['google.serper.dev/*' => Http::response(['organic' => [
+            ['title' => 'Emeka Osei of TrailFreight', 'link' => 'https://toppingafrica.com/x', 'snippet' => 'TrailFreight'],
+            ['title' => 'Emeka Osei of TrailFreight', 'link' => 'https://seojama.com/x', 'snippet' => 'TrailFreight'],
+        ]])]);
+
+        $this->assertFalse(app(CreatorWebVerifier::class)->verify('Emeka Osei', 'founder of TrailFreight'));
+    }
+
+    public function test_distinctive_terms_drop_generic_words(): void
+    {
+        $this->assertSame(['trailfreight'], CreatorWebVerifier::distinctiveTerms('founder of TrailFreight'));
     }
 
     public function test_verifier_accepts_knowledge_panel_and_fails_closed_without_key(): void

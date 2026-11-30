@@ -20,8 +20,9 @@ use Illuminate\Support\Str;
  * article says they're known for:
  *
  *   - a Google knowledge panel titled with the name, OR
- *   - the full name in results from >= min_domains distinct independent sites
- *     (our own site and SEOJama excluded — they'd just echo the article).
+ *   - a result from >= min_verified_domains independent sites (default 1;
+ *     social profiles count; our site and SEOJama excluded) mentioning the
+ *     full name together with a distinctive term from known_for.
  *
  * Fails closed: no API key, a failed request or an exception all mean "not
  * verified". Results are cached so re-runs don't repeat searches.
@@ -39,7 +40,7 @@ final class CreatorWebVerifier
         }
 
         $knownFor = trim((string) $knownFor);
-        $cacheKey = 'creator-web-verify:'.md5(mb_strtolower($name.'|'.$knownFor));
+        $cacheKey = 'creator-web-verify:v2:'.md5(mb_strtolower($name.'|'.$knownFor));
 
         $cached = Cache::get($cacheKey);
         if (is_bool($cached)) {
@@ -51,7 +52,7 @@ final class CreatorWebVerifier
             return false; // request failed — don't cache, allow a later retry
         }
 
-        $verified = $this->hasEvidence($name, $result);
+        $verified = $this->hasEvidence($name, $knownFor, $result);
         Cache::put($cacheKey, $verified, now()->addDays(30));
 
         return $verified;
@@ -72,13 +73,24 @@ final class CreatorWebVerifier
     /**
      * @param  array<string, mixed>  $result  Serper /search response
      */
-    private function hasEvidence(string $name, array $result): bool
+    private function hasEvidence(string $name, string $knownFor, array $result): bool
     {
         $needle = mb_strtolower($name);
 
         $kgTitle = mb_strtolower((string) ($result['knowledgeGraph']['title'] ?? ''));
         if ($kgTitle !== '' && str_contains($kgTitle, $needle)) {
             return true;
+        }
+
+        // A name alone proves nothing — common names ("Kofi Mensah") belong to
+        // many real strangers. Evidence must tie the name to what the article
+        // says about them: name AND a distinctive known_for term in the SAME
+        // result. Social profiles count, so low-profile founders and musicians
+        // with a single Instagram/LinkedIn page still pass; invented people
+        // fail because their company/role only exists in the article.
+        $terms = self::distinctiveTerms($knownFor);
+        if ($terms === []) {
+            return false;
         }
 
         $domains = [];
@@ -90,12 +102,32 @@ final class CreatorWebVerifier
             }
 
             $text = mb_strtolower(($item['title'] ?? '').' '.($item['snippet'] ?? ''));
-            if (str_contains($text, $needle)) {
+            if (str_contains($text, $needle) && Str::contains($text, $terms)) {
                 $domains[$host] = true;
             }
         }
 
-        return count($domains) >= (int) config('blog.creator_discovery.min_verified_domains', 2);
+        return count($domains) >= (int) config('blog.creator_discovery.min_verified_domains', 1);
+    }
+
+    /**
+     * Meaningful words from known_for ("founder of TrailFreight" -> ["trailfreight"]),
+     * dropping filler and generic role words that would match any profile.
+     *
+     * @return array<int, string>
+     */
+    public static function distinctiveTerms(string $knownFor): array
+    {
+        $generic = ['the', 'and', 'for', 'with', 'from', 'founder', 'cofounder', 'co-founder', 'creator',
+            'creators', 'ceo', 'owner', 'company', 'startup', 'brand', 'business', 'known', 'popular',
+            'african', 'africa', 'content', 'other'];
+
+        $words = preg_split('/[^\p{L}\p{N}\'-]+/u', mb_strtolower($knownFor)) ?: [];
+
+        return array_values(array_unique(array_filter(
+            $words,
+            fn (string $w): bool => mb_strlen($w) >= 4 && ! in_array($w, $generic, true),
+        )));
     }
 
     /**
