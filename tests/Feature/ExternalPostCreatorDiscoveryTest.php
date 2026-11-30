@@ -10,6 +10,7 @@ use App\Models\Creator;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Blog\CreatorWebVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
@@ -28,16 +29,29 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
             'services.blog_api.author_email' => 'api@example.com',
             'services.blog_api.author_name' => 'API',
             'blog.ai.providers.openai.api_key' => 'sk-test',
+            'services.serper.api_key' => 'serper-test',
         ]);
     }
 
-    private function fakeOpenAi(array $mentioned): void
+    /**
+     * @param  array<int, string>  $webDomains  sites whose results mention each searched name
+     */
+    private function fakeOpenAi(array $mentioned, array $webDomains = ['wikipedia.org', 'bbc.com']): void
     {
         Http::fake([
             'api.openai.com/*' => Http::response([
                 'choices' => [['message' => ['content' => json_encode(['mentioned_creators' => $mentioned])]]],
                 'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
             ]),
+            'google.serper.dev/*' => function ($request) use ($webDomains) {
+                preg_match('/"([^"]+)"/', $request['q'], $m);
+
+                return Http::response(['organic' => array_map(fn ($d) => [
+                    'title' => ($m[1] ?? '').' - profile',
+                    'link' => "https://{$d}/page",
+                    'snippet' => '',
+                ], $webDomains)]);
+            },
         ]);
     }
 
@@ -120,6 +134,42 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
         $ids = $post->creators()->pluck('creators.id')->all();
         $this->assertContains($manual->id, $ids);
         $this->assertCount(2, $ids);
+    }
+
+    public function test_job_skips_names_without_independent_web_presence(): void
+    {
+        Bus::fake([EnrichCreatorJob::class]);
+        $existing = Creator::create([
+            'name' => 'Burna Boy', 'status' => 'published', 'bio' => 'Bio', 'country' => 'Nigeria', 'category' => 'music',
+        ]);
+        $post = $this->makePost('<p>The founder: Emeka Osei of TrailFreight. Burna Boy performed.</p>');
+
+        // Only our own site and SEOJama "know" the name — fictional example person.
+        $this->fakeOpenAi(
+            [['name' => 'Emeka Osei', 'known_for' => 'founder of TrailFreight'], ['name' => 'Burna Boy']],
+            ['toppingafrica.com', 'seojama.com', 'linkedin.com'],
+        );
+
+        app()->call([new DiscoverPostCreatorsJob($post->id), 'handle']);
+
+        $this->assertFalse(Creator::where('slug', 'emeka-osei')->exists());
+        // Existing creators still attach without needing web proof.
+        $this->assertSame([$existing->id], $post->creators()->pluck('creators.id')->all());
+    }
+
+    public function test_verifier_accepts_knowledge_panel_and_fails_closed_without_key(): void
+    {
+        $verifier = app(CreatorWebVerifier::class);
+
+        Http::fake(['google.serper.dev/*' => Http::response([
+            'knowledgeGraph' => ['title' => 'Funke Akindele'],
+            'organic' => [],
+        ])]);
+        $this->assertTrue($verifier->verify('Funke Akindele', 'Nollywood actress'));
+        $this->assertTrue($verifier->verify('Dr. Funke Akindele (Jenifa)', 'Nollywood actress'));
+
+        config(['services.serper.api_key' => null]);
+        $this->assertFalse($verifier->verify('Someone Uncached', 'anything'));
     }
 
     public function test_backfill_command_queues_only_external_posts_when_applied(): void

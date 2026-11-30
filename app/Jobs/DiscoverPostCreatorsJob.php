@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Models\Creator;
 use App\Models\Post;
 use App\Services\Blog\CreatorDiscoveryService;
 use App\Services\Blog\CreatorMentionExtractor;
+use App\Services\Blog\CreatorWebVerifier;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Creator discovery for posts we didn't generate (external API / SEOJama).
@@ -38,8 +41,11 @@ class DiscoverPostCreatorsJob implements ShouldQueue
         public int $postId,
     ) {}
 
-    public function handle(CreatorMentionExtractor $extractor, CreatorDiscoveryService $discovery): void
-    {
+    public function handle(
+        CreatorMentionExtractor $extractor,
+        CreatorDiscoveryService $discovery,
+        CreatorWebVerifier $verifier,
+    ): void {
         // Check before spending an AI call — the admin toggle may be off.
         if (! $discovery->isEnabled()) {
             return;
@@ -62,6 +68,15 @@ class DiscoverPostCreatorsJob implements ShouldQueue
 
             throw $e; // let the queue retry per $tries
         }
+
+        // Existing creators attach as-is. Unknown names must prove they're a
+        // real person on the open web — external articles contain invented
+        // example people the AI can't tell apart from real ones.
+        $mentioned = array_values(array_filter(
+            $mentioned,
+            fn (array $row): bool => Creator::where('slug', Str::slug($row['name']))->exists()
+                || $verifier->verify($row['name'], $row['known_for'] ?? null),
+        ));
 
         $creatorIds = $discovery->discover($mentioned, $content);
 

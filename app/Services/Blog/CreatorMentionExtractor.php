@@ -57,7 +57,7 @@ final class CreatorMentionExtractor
                 ],
             ],
             'max_tokens' => 400,
-            'temperature' => 0.2,
+            'temperature' => 0,
             'response_format' => ['type' => 'json_object'],
         ]);
 
@@ -78,7 +78,7 @@ final class CreatorMentionExtractor
     }
 
     /**
-     * @return array<int, array{name: string, category: ?string, country: ?string}>
+     * @return array<int, array{name: string, category: ?string, country: ?string, known_for: ?string}>
      */
     public static function normalize(mixed $raw): array
     {
@@ -104,6 +104,7 @@ final class CreatorMentionExtractor
                 'name' => $name,
                 'category' => isset($row['category']) ? (trim((string) $row['category']) ?: null) : null,
                 'country' => isset($row['country']) ? (trim((string) $row['country']) ?: null) : null,
+                'known_for' => isset($row['known_for']) ? (mb_substr(trim((string) $row['known_for']), 0, 80) ?: null) : null,
             ];
         }
 
@@ -119,16 +120,17 @@ Title: {$title}
 Content: {$body}
 
 Rules:
-- Include ONLY real people (musicians, content creators, influencers, founders, entrepreneurs, athletes, actors, artists) referenced BY FULL NAME in the article.
+- Include ONLY real African or African-diaspora people (musicians, content creators, influencers, founders, entrepreneurs, athletes, actors, artists) referenced BY FULL NAME in the article. Leave out non-African celebrities and historical/political figures.
 - Use their real proper name as written (e.g. "Khaby Lame", not "khaby" or "the creator").
 - Do NOT include companies, brands, organizations, places, generic roles, or common words.
 - Do NOT invent people who are not in the article.
 - Include a person ONLY if you independently recognize them as a real, publicly known figure from your own knowledge. The article itself is NOT proof they exist: externally written articles sometimes contain fictional, composite, or illustrative people (e.g. example founders, case-study personas, "meet Amina, a trader in Lagos"). If you do not recognize the person, leave them out.
 - category: one of music|tech|film|sports|fashion|comedy|business|other
 - country: their country if stated or well known, otherwise null
+- known_for: 2-5 words from the article on what they are known for, e.g. "Nollywood actress" or "founder of Paystack"
 - Return [] if there are none.
 
-Return JSON: {"mentioned_creators": [{"name": "Full Name", "category": "music", "country": "Nigeria"}]}
+Return JSON: {"mentioned_creators": [{"name": "Full Name", "category": "music", "country": "Nigeria", "known_for": "Afrobeats singer"}]}
 PROMPT;
     }
 }
