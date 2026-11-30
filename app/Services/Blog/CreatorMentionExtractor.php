@@ -123,6 +123,7 @@ Rules:
 - Use their real proper name as written (e.g. "Khaby Lame", not "khaby" or "the creator").
 - Do NOT include companies, brands, organizations, places, generic roles, or common words.
 - Do NOT invent people who are not in the article.
+- Include a person ONLY if you independently recognize them as a real, publicly known figure from your own knowledge. The article itself is NOT proof they exist: externally written articles sometimes contain fictional, composite, or illustrative people (e.g. example founders, case-study personas, "meet Amina, a trader in Lagos"). If you do not recognize the person, leave them out.
 - category: one of music|tech|film|sports|fashion|comedy|business|other
 - country: their country if stated or well known, otherwise null
 - Return [] if there are none.
