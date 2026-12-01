@@ -23,14 +23,9 @@ class ContributorApplicationController extends Controller
 {
     use VerifiesTurnstile;
 
-    public function show(Request $request): View|RedirectResponse
+    public function show(Request $request): View
     {
         $user = $request->user();
-
-        if (! $user) {
-            // Remember this page so sign-up (or "Login now") brings them back.
-            return redirect()->guest(route('register'));
-        }
 
         return view('contributor.apply', [
             'user' => $user,

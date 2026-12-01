@@ -214,6 +214,12 @@ class ContributorProgramTest extends TestCase
         $this->assertSame(route('contributor.apply'), session('url.intended'));
     }
 
+    public function test_guests_creating_a_creator_profile_are_sent_to_sign_up(): void
+    {
+        $this->get('/creator/submit')->assertRedirect(route('register'));
+        $this->assertSame(route('creators.submit'), session('url.intended'));
+    }
+
     public function test_contributors_landing_page_renders(): void
     {
         $this->get('/contributors')->assertOk()

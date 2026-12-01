@@ -90,19 +90,20 @@ Route::middleware('auth')->group(function () {
     // /creator/profile/* because they're semantically creator-specific
     // actions, not dashboard-area navigation. Moving them would break
     // any existing inbound links without meaningful benefit.
-    Route::get('/creator/submit', SubmitCreatorProfile::class)
-        ->middleware('verified')
-        ->name('creators.submit');
-
     Route::get('/creator/profile/{creatorId}/edit', [CreatorClaimController::class, 'editAsOwner'])
         ->name('creators.claim.edit-as-owner');
     Route::post('/creator/profile/{creatorId}/update', [CreatorClaimController::class, 'updateAsOwner'])
         ->name('creators.claim.update-as-owner');
 });
 
-// Contributor application page. Most applicants are new, so guests go to
-// registration (which returns them here afterwards) instead of login.
-Route::get('/dashboard/contributor', [ContributorApplicationController::class, 'show'])->name('contributor.apply');
+// Pages most visitors reach before they have an account: guests go to
+// sign-up (which returns them here afterwards) instead of login.
+Route::middleware('auth.register')->group(function () {
+    Route::get('/dashboard/contributor', [ContributorApplicationController::class, 'show'])->name('contributor.apply');
+    Route::get('/creator/submit', SubmitCreatorProfile::class)
+        ->middleware('verified')
+        ->name('creators.submit');
+});
 
 // Legacy redirect: any creator with a bookmarked /creator/dashboard URL
 // (or an open tab from before the refactor) lands on the new /dashboard.
