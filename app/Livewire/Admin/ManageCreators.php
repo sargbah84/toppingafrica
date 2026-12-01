@@ -1329,6 +1329,9 @@ class ManageCreators extends Component
         $creator->socialLinks()->delete();
         $creator->delete();
 
+        // Stop creator discovery from recreating someone an editor deleted.
+        CreatorCandidate::dismissName($name);
+
         session()->flash('success', "{$name} deleted.");
     }
 

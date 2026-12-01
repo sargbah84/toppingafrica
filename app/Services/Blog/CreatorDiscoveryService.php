@@ -6,6 +6,7 @@ namespace App\Services\Blog;
 
 use App\Jobs\EnrichCreatorJob;
 use App\Models\Creator;
+use App\Models\CreatorCandidate;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -82,6 +83,11 @@ final class CreatorDiscoveryService
             }
 
             if (! $this->isValidName($name, $plainBody)) {
+                continue;
+            }
+
+            // An editor deleted or dismissed this name — never recreate it.
+            if (CreatorCandidate::isDismissed($name)) {
                 continue;
             }
 

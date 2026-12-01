@@ -4,6 +4,9 @@
             People named in external (SEOJama) articles whose web presence couldn't be confirmed automatically.
             That isn't proof they're made up &mdash; low-profile founders and musicians often fail the check.
             Search the name, then add them as a creator or dismiss.
+            @if($showDismissed)
+                <span class="block mt-1">Dismissed names &mdash; including creators deleted from the Creators list &mdash; are never created automatically again. Restore one to allow it.</span>
+            @endif
         </p>
         <label class="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
             <input wire:model.live="showDismissed" type="checkbox"

@@ -73,6 +73,33 @@ class CreatorCandidate extends Model
         }
     }
 
+    /**
+     * Remember that this name must not be auto-created again — used when an
+     * editor deletes a creator. Shows under Rejected Names → Show dismissed,
+     * where it can be restored.
+     */
+    public static function dismissName(string $name): void
+    {
+        $name = CreatorDiscoveryService::primaryName($name);
+        $slug = Str::slug($name);
+        if ($slug === '') {
+            return;
+        }
+
+        $candidate = static::firstOrNew(['slug' => $slug]);
+        $candidate->name ??= mb_substr($name, 0, 255);
+        $candidate->post_ids ??= [];
+        $candidate->status = 'dismissed';
+        $candidate->save();
+    }
+
+    public static function isDismissed(string $name): bool
+    {
+        $slug = Str::slug(CreatorDiscoveryService::primaryName($name));
+
+        return $slug !== '' && static::where('slug', $slug)->where('status', 'dismissed')->exists();
+    }
+
     /** @return Collection<int, Post> */
     public function posts(): Collection
     {

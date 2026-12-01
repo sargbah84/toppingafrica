@@ -79,8 +79,14 @@ class DiscoverPostCreatorsJob implements ShouldQueue
         $mentioned = array_values(array_filter(
             $mentioned,
             function (array $row) use ($verifier, $discovery, $post, $plainBody): bool {
-                if ($discovery->findExisting($row['name']) !== null
-                    || $verifier->verify($row['name'], $row['known_for'] ?? null)) {
+                if ($discovery->findExisting($row['name']) !== null) {
+                    return true;
+                }
+                // Deleted/dismissed by an editor: skip without a web search.
+                if (CreatorCandidate::isDismissed($row['name'])) {
+                    return false;
+                }
+                if ($verifier->verify($row['name'], $row['known_for'] ?? null)) {
                     return true;
                 }
 

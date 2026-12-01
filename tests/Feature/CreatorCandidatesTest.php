@@ -11,6 +11,7 @@ use App\Models\Creator;
 use App\Models\CreatorCandidate;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Blog\CreatorDiscoveryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Livewire\Livewire;
@@ -118,5 +119,32 @@ class CreatorCandidatesTest extends TestCase
             ->set('filter', 'rejected')
             ->assertSee('Rejected Names')
             ->assertSeeLivewire(CreatorCandidates::class);
+    }
+
+    public function test_deleted_creator_is_never_rediscovered(): void
+    {
+        Bus::fake([EnrichCreatorJob::class]);
+        $creator = Creator::create(['name' => 'Jack Ma', 'status' => 'pending', 'bio' => '', 'country' => 'China', 'category' => 'business']);
+
+        Livewire::actingAs($this->staff())->test(ManageCreators::class)->call('delete', $creator->id);
+
+        $this->assertSame('dismissed', CreatorCandidate::where('slug', 'jack-ma')->sole()->status);
+
+        $ids = app(CreatorDiscoveryService::class)
+            ->discover([['name' => 'Jack Ma']], '<p>Jack Ma said...</p>');
+
+        $this->assertSame([], $ids);
+        $this->assertFalse(Creator::where('slug', 'jack-ma')->exists());
+    }
+
+    public function test_restoring_a_dismissed_name_allows_it_again(): void
+    {
+        Bus::fake([EnrichCreatorJob::class]);
+        CreatorCandidate::dismissName('Maraji');
+        $this->assertTrue(CreatorCandidate::isDismissed('Maraji'));
+
+        CreatorCandidate::where('slug', 'maraji')->update(['status' => 'pending']);
+
+        $this->assertFalse(CreatorCandidate::isDismissed('Maraji'));
     }
 }
