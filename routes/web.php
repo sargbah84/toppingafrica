@@ -5,6 +5,7 @@ use App\Http\Controllers\CreatorClaimController;
 use App\Http\Controllers\CreatorController;
 use App\Http\Controllers\CreatorSubmissionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SponsoredArticleController;
@@ -149,6 +150,13 @@ Route::post('logout', function () {
 
 require __DIR__.'/auth.php';
 require __DIR__.'/admin.php';
+
+// SEO landing pages (config/landing-pages.php) — must sit above the catch-all.
+foreach (array_keys(config('landing-pages', [])) as $landingSlug) {
+    Route::get('/'.$landingSlug, LandingPageController::class)
+        ->defaults('landing', $landingSlug)
+        ->name('landing.'.$landingSlug);
+}
 
 // Blog post catch-all route (MUST be last to avoid catching /login, /register, etc.)
 Route::get('/{slug}', [BlogController::class, 'show'])->name('blog.show')->where('slug', '[a-z0-9\-]+');

@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class LandingPagesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public static function slugs(): array
+    {
+        return [['creator-profile'], ['free-press-release'], ['write-for-us']];
+    }
+
+    #[DataProvider('slugs')]
+    public function test_landing_page_renders_with_seo_markup(string $slug): void
+    {
+        $response = $this->get('/'.$slug);
+
+        $response->assertOk()
+            ->assertSee('<link rel="canonical" href="'.route('landing.'.$slug).'">', false)
+            ->assertSee('"@type": "FAQPage"', false)
+            ->assertSee(config("landing-pages.{$slug}.nav_label"));
+
+        // Placeholders are always replaced with live config values.
+        $response->assertDontSee(':limit')->assertDontSee(':max_words');
+    }
+
+    public function test_placeholders_use_free_submission_config(): void
+    {
+        config(['creator-submissions.monthly_limit' => 5]);
+
+        $this->get('/free-press-release')->assertSee('publish 5 press releases');
+    }
+
+    public function test_sitemap_lists_landing_pages(): void
+    {
+        $this->get('/sitemap.xml')
+            ->assertOk()
+            ->assertSee(route('landing.creator-profile'))
+            ->assertSee(route('landing.free-press-release'))
+            ->assertSee(route('landing.write-for-us'));
+    }
+
+    public function test_footer_shows_configured_social_icons_only(): void
+    {
+        \App\Models\Setting::set('social_instagram', 'https://instagram.com/toppingafrica');
+
+        $this->get('/write-for-us')
+            ->assertSee('href="https://instagram.com/toppingafrica"', false)
+            ->assertSee('aria-label="Instagram"', false)
+            ->assertDontSee('aria-label="LinkedIn"', false);
+    }
+}

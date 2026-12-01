@@ -42,6 +42,16 @@
             $schemas[] = $schemaService->organization();
             break;
 
+        case 'landing':
+            if (isset($context['breadcrumbs'])) {
+                $schemas[] = $schemaService->breadcrumbList($context['breadcrumbs']);
+            }
+            if (! empty($context['faqs'])) {
+                $schemas[] = $schemaService->faqPage($context['faqs']);
+            }
+            $schemas[] = $schemaService->organization();
+            break;
+
         default:
             $schemas[] = $schemaService->organization();
             $schemas[] = $schemaService->website();

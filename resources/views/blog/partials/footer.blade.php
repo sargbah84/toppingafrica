@@ -12,8 +12,8 @@
 {{-- Footer --}}
 <footer class="bg-[#252527] text-gray-300 pt-14 pb-8">
     <div class="max-w-container mx-auto px-4">
-        <div class="flex flex-col lg:flex-row gap-12 mb-14">
-            {{-- Left: Logo + Address + Subscribe --}}
+        <div class="flex flex-col lg:flex-row gap-12 lg:gap-10 mb-14">
+            {{-- Left: Logo + Address --}}
             <div class="lg:w-[220px] flex-shrink-0">
                 <div class="flex items-start gap-4 mb-5">
                     <div class="w-[100px] h-[120px] flex-shrink-0 overflow-hidden rounded-sm">
@@ -27,18 +27,32 @@
                     </div>
                 </div>
                 @if ($address = \App\Models\Setting::get('site_address'))
-                    <p class="text-sm text-gray-400 mb-5">{!! nl2br(e($address)) !!}</p>
+                    <p class="text-sm text-gray-400">{!! nl2br(e($address)) !!}</p>
                 @endif
-                <a href="#" class="inline-block px-7 py-2.5 border border-gray-500 text-sm text-gray-300 hover:bg-white hover:text-gray-900 transition-colors rounded-sm">
-                    Subscribe
-                </a>
-                <a href="{{ template_url('promote') }}" class="inline-block ml-2 px-7 py-2.5 bg-primary text-sm font-semibold text-white hover:bg-primary-hover transition-colors rounded-sm">
-                    Promote with us
-                </a>
+                @php
+                    $footerSocials = collect([
+                        'facebook' => 'Facebook',
+                        'instagram' => 'Instagram',
+                        'twitter' => 'X (Twitter)',
+                        'youtube' => 'YouTube',
+                        'linkedin' => 'LinkedIn',
+                    ])->map(fn ($label, $platform) => ['label' => $label, 'url' => \App\Models\Setting::get('social_'.$platform)])
+                        ->filter(fn ($social) => filled($social['url']));
+                @endphp
+                @if ($footerSocials->isNotEmpty())
+                    <div class="flex items-center gap-2 mt-5">
+                        @foreach ($footerSocials as $platform => $social)
+                            <a href="{{ $social['url'] }}" target="_blank" rel="noopener me" aria-label="{{ $social['label'] }}" title="{{ $social['label'] }}"
+                               class="w-9 h-9 flex items-center justify-center rounded-full border border-gray-600 text-gray-300 hover:bg-primary hover:border-primary hover:text-white transition-colors">
+                                @include('creators.partials.social-icon', ['platform' => $platform, 'size' => 'w-4 h-4'])
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
             {{-- Right: Link Columns --}}
-            <div class="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 lg:gap-6">
+            <div class="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-8 lg:gap-6">
                 {{-- About --}}
                 @php
                     $footerPageIds = json_decode(\App\Models\Setting::get('footer_pages', '[]'), true) ?: [];
@@ -70,6 +84,17 @@
                 <div>
                     <h5 class="text-primary text-xs font-bold uppercase tracking-wider mb-5">Travel</h5>
                     <ul class="space-y-3">
+                        <li><a href="{{ route('blog.category', 'lifestyle-culture') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Lifestyle & Culture</a></li>
+                        <li><a href="{{ route('blog.category', 'society-human-rights') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Society & Human Rights</a></li>
+                        <li><a href="{{ route('blog.category', 'science-environment') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Science & Environment</a></li>
+                        <li><a href="{{ route('blog.category', 'politics-governance') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Politics & Governance</a></li>
+                    </ul>
+                </div>
+
+                {{-- Healthy --}}
+                <div>
+                    <h5 class="text-primary text-xs font-bold uppercase tracking-wider mb-5">Healthy</h5>
+                    <ul class="space-y-3">
                         <li><a href="{{ route('blog.category', 'health-wellness') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Health & Fitness</a></li>
                         <li><a href="{{ route('blog.category', 'technology-finance') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Finance</a></li>
                         <li><a href="{{ route('blog.category', 'art-design') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Art & Design</a></li>
@@ -77,9 +102,9 @@
                     </ul>
                 </div>
 
-                {{-- Healthy --}}
+                {{-- More --}}
                 <div>
-                    <h5 class="text-primary text-xs font-bold uppercase tracking-wider mb-5">Healthy</h5>
+                    <h5 class="text-primary text-xs font-bold uppercase tracking-wider mb-5">&nbsp;</h5>
                     <ul class="space-y-3">
                         <li><a href="{{ route('blog.category', 'music') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Music</a></li>
                         <li><a href="{{ route('blog.category', 'books-literature') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Books & Literature</a></li>
@@ -88,16 +113,25 @@
                     </ul>
                 </div>
 
-                {{-- More --}}
+                {{-- Creators: SEO landing pages (config/landing-pages.php) --}}
                 <div>
                     <h5 class="text-primary text-xs font-bold uppercase tracking-wider mb-5">&nbsp;</h5>
                     <ul class="space-y-3">
-                        <li><a href="{{ route('blog.category', 'lifestyle-culture') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Lifestyle & Culture</a></li>
-                        <li><a href="{{ route('blog.category', 'society-human-rights') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Society & Human Rights</a></li>
-                        <li><a href="{{ route('blog.category', 'science-environment') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Science & Environment</a></li>
-                        <li><a href="{{ route('blog.category', 'politics-governance') }}" class="text-sm text-gray-400 hover:text-white transition-colors">Politics & Governance</a></li>
+                        @foreach (config('landing-pages') as $landingSlug => $landing)
+                            <li><a href="{{ route('landing.'.$landingSlug) }}" class="text-sm text-gray-400 hover:text-white transition-colors">{{ $landing['nav_label'] }}</a></li>
+                        @endforeach
                     </ul>
                 </div>
+            </div>
+
+            {{-- Right: Calls to action --}}
+            <div class="lg:w-[190px] flex-shrink-0 flex flex-col gap-3">
+                <a href="#" class="block w-full px-6 py-2.5 border border-gray-500 text-center text-sm text-gray-300 hover:bg-white hover:text-gray-900 transition-colors rounded-sm">
+                    Subscribe
+                </a>
+                <a href="{{ template_url('promote') }}" class="block w-full px-6 py-2.5 bg-primary text-center text-sm font-semibold text-white hover:bg-primary-hover transition-colors rounded-sm">
+                    Promote with us
+                </a>
             </div>
         </div>
 

@@ -188,4 +188,23 @@ final class SchemaService
             'itemListElement' => $listItems,
         ];
     }
+
+    /**
+     * @param  array<int, array{0: string, 1: string}>  $faqs  [question, answer] pairs
+     */
+    public function faqPage(array $faqs): array
+    {
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            'mainEntity' => array_map(fn (array $faq) => [
+                '@type' => 'Question',
+                'name' => $faq[0],
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $faq[1],
+                ],
+            ], $faqs),
+        ];
+    }
 }

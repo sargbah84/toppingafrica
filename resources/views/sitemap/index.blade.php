@@ -8,6 +8,15 @@
         <priority>1.0</priority>
     </url>
 
+    {{-- SEO landing pages --}}
+    @foreach(array_keys(config('landing-pages', [])) as $landingSlug)
+    <url>
+        <loc>{{ route('landing.'.$landingSlug) }}</loc>
+        <changefreq>monthly</changefreq>
+        <priority>0.7</priority>
+    </url>
+    @endforeach
+
     {{-- Blog Posts --}}
     @foreach($posts as $post)
     <url>
