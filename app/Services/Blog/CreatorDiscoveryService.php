@@ -102,6 +102,28 @@ final class CreatorDiscoveryService
     }
 
     /**
+     * Create a creator an editor has explicitly approved (e.g. from the
+     * rejected-names review list). Bypasses the toggle, guard and per-post cap
+     * — a human made the call — but still dedups on slug and enriches.
+     *
+     * @param  array{category?: ?string, country?: ?string}  $row
+     */
+    public function createApproved(string $name, array $row = []): ?Creator
+    {
+        $existing = Creator::query()->where('slug', Str::slug($name))->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $creator = $this->createPending(trim($name), $row);
+        if ($creator !== null && $creator->wasRecentlyCreated) {
+            EnrichCreatorJob::dispatch($creator->id);
+        }
+
+        return $creator;
+    }
+
+    /**
      * Whether creator discovery is on. The admin UI toggle (Content Calendar
      * settings) writes the `creator_discovery_enabled` Setting, which takes
      * precedence so the feature can be flipped at runtime without a deploy —

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Models\Creator;
+use App\Models\CreatorCandidate;
 use App\Models\Post;
 use App\Services\Blog\CreatorDiscoveryService;
 use App\Services\Blog\CreatorMentionExtractor;
@@ -72,10 +73,24 @@ class DiscoverPostCreatorsJob implements ShouldQueue
         // Existing creators attach as-is. Unknown names must prove they're a
         // real person on the open web — external articles contain invented
         // example people the AI can't tell apart from real ones.
+        // A failed check isn't proof someone is fake (low-profile founders and
+        // musicians often fail), so plausible rejected names go to the admin
+        // review list (Creators → Rejected Names) instead of being dropped.
+        $plainBody = strip_tags($content);
         $mentioned = array_values(array_filter(
             $mentioned,
-            fn (array $row): bool => Creator::where('slug', Str::slug($row['name']))->exists()
-                || $verifier->verify($row['name'], $row['known_for'] ?? null),
+            function (array $row) use ($verifier, $discovery, $post, $plainBody): bool {
+                if (Creator::where('slug', Str::slug($row['name']))->exists()
+                    || $verifier->verify($row['name'], $row['known_for'] ?? null)) {
+                    return true;
+                }
+
+                if ($discovery->isValidName($row['name'], $plainBody)) {
+                    CreatorCandidate::record($row, $post->id);
+                }
+
+                return false;
+            },
         ));
 
         $creatorIds = $discovery->discover($mentioned, $content);

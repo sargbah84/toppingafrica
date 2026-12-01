@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Jobs\DiscoverPostCreatorsJob;
 use App\Jobs\EnrichCreatorJob;
 use App\Models\Creator;
+use App\Models\CreatorCandidate;
 use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
@@ -159,6 +160,10 @@ class ExternalPostCreatorDiscoveryTest extends TestCase
         app()->call([new DiscoverPostCreatorsJob($post->id), 'handle']);
 
         $this->assertFalse(Creator::where('slug', 'emeka-osei')->exists());
+        // Not dropped: parked for an editor to decide.
+        $candidate = CreatorCandidate::where('slug', 'emeka-osei')->sole();
+        $this->assertSame([$post->id], $candidate->post_ids);
+        $this->assertSame('founder of TrailFreight', $candidate->known_for);
         // Existing creators still attach without needing web proof.
         $this->assertSame([$existing->id], $post->creators()->pluck('creators.id')->all());
     }

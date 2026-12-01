@@ -10,6 +10,7 @@
                 'published' => 'Published',
                 'claimed' => 'Claimed',
                 'pending_edits' => 'Pending Edits',
+                'rejected' => 'Rejected Names',
             ] as $key => $label)
                 <button wire:click="$set('filter', '{{ $key }}')"
                         class="whitespace-nowrap border-b-2 pb-3 px-1 text-sm font-medium transition {{ $filter === $key ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300' }}">
@@ -22,6 +23,10 @@
         </nav>
     </div>
 
+    @if($filter === 'rejected')
+        {{-- Names from external posts that failed web verification --}}
+        <livewire:admin.creator-candidates />
+    @else
     {{-- Search + Actions Bar --}}
     <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -225,6 +230,7 @@
             </div>
         @endif
     </div>
+    @endif
 
     {{-- Edit Modal --}}
     @if($showEditModal)
