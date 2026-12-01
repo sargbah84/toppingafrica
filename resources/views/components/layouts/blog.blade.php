@@ -43,6 +43,9 @@
         :root {
             --color-primary: #d60842;
             --color-primary-hover: #b50636;
+            /* Same colours as RGB channels, for Tailwind's opacity modifiers. */
+            --color-primary-rgb: 214 8 66;
+            --color-primary-hover-rgb: 181 6 54;
             --color-secondary: #2d3d8b;
         }
 

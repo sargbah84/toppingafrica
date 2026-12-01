@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Http\Response;
 
 final class SitemapController extends Controller
@@ -37,8 +38,14 @@ final class SitemapController extends Controller
             ->orderBy('slug')
             ->get(['slug', 'template', 'updated_at']);
 
+        // Public contributor bio pages.
+        $contributors = User::whereHas('contributorApplications', fn ($q) => $q->whereIn('status', ['approved', 'revoked']))
+            ->get()
+            ->filter(fn (User $user) => $user->hasContributorProfile());
+
         $content = view('sitemap.index', [
             'pages' => $pages,
+            'contributors' => $contributors,
             'posts' => $posts,
             'categories' => $categories,
             'tags' => $tags,

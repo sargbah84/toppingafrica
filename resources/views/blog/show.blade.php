@@ -58,7 +58,11 @@
                         <img src="{{ $post->author->avatar_url }}" alt="{{ $post->author->display_name }}"
                              class="w-10 h-10 rounded-full object-cover">
                         <div>
-                            <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $post->author->display_name }}</span>
+                            @if($authorUrl = $post->author->contributorProfileUrl())
+                                <a href="{{ $authorUrl }}" rel="author" class="text-sm font-semibold text-gray-900 dark:text-white hover:text-primary transition-colors">{{ $post->author->display_name }}</a>
+                            @else
+                                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $post->author->display_name }}</span>
+                            @endif
                             <div class="flex items-center gap-2 text-xs text-muted dark:text-gray-400">
                                 <span>{{ ($post->published_at ?? $post->created_at)->format('M d, Y') }}</span>
                                 <span>&middot;</span>
@@ -165,7 +169,13 @@
                         <img src="{{ $post->author->avatar_url }}" alt="{{ $post->author->display_name }}"
                              class="w-16 h-16 rounded-full object-cover flex-shrink-0">
                         <div>
-                            <h4 class="font-bold text-gray-900 dark:text-white mb-1">{{ $post->author->display_name }}</h4>
+                            <h4 class="font-bold text-gray-900 dark:text-white mb-1">
+                                @if($authorUrl)
+                                    <a href="{{ $authorUrl }}" rel="author" class="hover:text-primary transition-colors">{{ $post->author->display_name }}</a>
+                                @else
+                                    {{ $post->author->display_name }}
+                                @endif
+                            </h4>
                             <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ $post->author->bio ?? 'Contributing writer at ' . \App\Models\Setting::get('site_name', config('app.name')) . '.' }}</p>
                         </div>
                     </div>

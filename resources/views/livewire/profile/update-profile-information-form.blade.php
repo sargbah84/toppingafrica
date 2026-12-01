@@ -10,6 +10,9 @@ new class extends Component
 {
     public string $name = '';
     public string $email = '';
+    public string $bio = '';
+    public string $website = '';
+    public bool $isContributor = false;
 
     /**
      * Mount the component.
@@ -18,6 +21,9 @@ new class extends Component
     {
         $this->name = Auth::user()->name;
         $this->email = Auth::user()->email;
+        $this->bio = (string) Auth::user()->bio;
+        $this->website = (string) Auth::user()->website;
+        $this->isContributor = Auth::user()->hasContributorProfile();
     }
 
     /**
@@ -31,6 +37,16 @@ new class extends Component
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
         ]);
+
+        // Contributors also edit what shows on their public bio page.
+        if ($user->hasContributorProfile()) {
+            $validated += $this->validate([
+                'bio' => ['nullable', 'string', 'max:1000'],
+                'website' => ['nullable', 'url:http,https', 'max:255'],
+            ]);
+            $validated['bio'] = filled($validated['bio']) ? plain_text($validated['bio']) : null;
+            $validated['website'] = $validated['website'] ?: null;
+        }
 
         $user->fill($validated);
 
@@ -103,6 +119,24 @@ new class extends Component
                 </div>
             @endif
         </div>
+
+        @if ($isContributor)
+            <div>
+                <x-input-label for="bio" :value="__('Author bio')" />
+                <textarea wire:model="bio" id="bio" rows="4" maxlength="1000"
+                          class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"></textarea>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Shown on your <a href="{{ auth()->user()->contributorProfileUrl() }}" target="_blank" class="underline">public contributor page</a> and under your articles.
+                </p>
+                <x-input-error class="mt-2" :messages="$errors->get('bio')" />
+            </div>
+
+            <div>
+                <x-input-label for="website" :value="__('Website')" />
+                <x-text-input wire:model="website" id="website" type="url" class="mt-1 block w-full" placeholder="https://" />
+                <x-input-error class="mt-2" :messages="$errors->get('website')" />
+            </div>
+        @endif
 
         <div class="flex items-center gap-4">
             <x-primary-button>{{ __('Save') }}</x-primary-button>

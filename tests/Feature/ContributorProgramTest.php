@@ -228,6 +228,42 @@ class ContributorProgramTest extends TestCase
         $this->assertSame(route('creators.submit'), session('url.intended'));
     }
 
+    public function test_contributor_bio_page_lists_their_articles_and_bylines_link_to_it(): void
+    {
+        $user = $this->approvedContributor();
+        $user->update(['bio' => 'Tech writer covering Lagos startups.']);
+        $post = Post::create([
+            'author_id' => $user->id, 'title' => 'Lagos fintech pays creators', 'content' => '<p>Body</p>',
+            'post_type' => 'article', 'status' => 'published', 'published_at' => now()->subHour(), 'is_contributed' => true,
+        ]);
+
+        $url = $user->contributorProfileUrl();
+        $this->assertSame(route('contributors.show', 'kofi-mensah'), $url);
+
+        $this->get($url)->assertOk()
+            ->assertSee('Kofi Mensah')
+            ->assertSee('Tech writer covering Lagos startups.')
+            ->assertSee('Lagos fintech pays creators')
+            ->assertSee('"@type":"ProfilePage"', false);
+
+        $this->get('/'.$post->slug)->assertOk()->assertSee('href="'.$url.'"', false);
+        $this->get('/sitemap.xml')->assertSee($url);
+    }
+
+    public function test_non_contributors_have_no_bio_page(): void
+    {
+        $staff = User::factory()->create(['is_staff' => true, 'username' => 'editor']);
+        $pending = User::factory()->create(['username' => 'pending-writer']);
+        ContributorApplication::create([
+            'user_id' => $pending->id, 'status' => 'pending', 'bio' => 'x', 'topics' => ['tech'],
+            'writing_samples' => ['https://example.com'], 'pitch' => 'x',
+        ]);
+
+        $this->get('/contributors/editor')->assertNotFound();
+        $this->get('/contributors/pending-writer')->assertNotFound();
+        $this->assertNull($staff->contributorProfileUrl());
+    }
+
     public function test_contributors_landing_page_renders(): void
     {
         $this->get('/contributors')->assertOk()

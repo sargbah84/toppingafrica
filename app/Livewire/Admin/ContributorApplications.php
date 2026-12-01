@@ -87,6 +87,7 @@ class ContributorApplications extends Component
         if ($user && blank($user->bio)) {
             $user->forceFill(['bio' => $application->bio])->save();
         }
+        $user?->ensureUsername(); // slug for their public /contributors/{username} page
 
         activity()->performedOn($application)->log("Approved contributor application {$application->reference}");
         $this->notify($application, 'approved', 'Approved.');

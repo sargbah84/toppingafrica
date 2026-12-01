@@ -19,9 +19,11 @@ export default {
                 heading: ['Figtree', ...defaultTheme.fontFamily.sans],
             },
             colors: {
+                // RGB channels (not hex) so opacity modifiers like bg-primary/10
+                // work — with a plain var() Tailwind silently drops them.
                 primary: {
-                    DEFAULT: 'var(--color-primary, #d60842)',
-                    hover: 'var(--color-primary-hover, #b50636)',
+                    DEFAULT: 'rgb(var(--color-primary-rgb, 214 8 66) / <alpha-value>)',
+                    hover: 'rgb(var(--color-primary-hover-rgb, 181 6 54) / <alpha-value>)',
                 },
                 secondary: 'var(--color-secondary, #2d3d8b)',
                 dark: '#1f1f1f',

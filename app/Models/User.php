@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Permission\Traits\HasRoles;
@@ -94,6 +95,50 @@ class User extends Authenticatable implements MustVerifyEmail
     public function latestContributorApplication(): ?ContributorApplication
     {
         return $this->contributorApplications()->latest('id')->first();
+    }
+
+    /** Per-instance memo: bylines call this once per post card. */
+    private ?bool $hasContributorProfileMemo = null;
+
+    /**
+     * Whether this user has a public contributor page: approved contributors,
+     * plus revoked ones who still have published articles (so their bylines
+     * keep working). Staff are anonymised as "Staff" and never get one.
+     */
+    public function hasContributorProfile(): bool
+    {
+        if ($this->is_staff || $this->is_super_admin) {
+            return false;
+        }
+
+        return $this->hasContributorProfileMemo ??= $this->contributorApplications()->where('status', 'approved')->exists()
+            || ($this->contributorApplications()->where('status', 'revoked')->exists() && $this->posts()->published()->exists());
+    }
+
+    public function contributorProfileUrl(): ?string
+    {
+        return $this->hasContributorProfile()
+            ? route('contributors.show', $this->ensureUsername())
+            : null;
+    }
+
+    /** The public slug for /contributors/{username}; generated from the name once. */
+    public function ensureUsername(): string
+    {
+        if (filled($this->username)) {
+            return $this->username;
+        }
+
+        $base = Str::slug($this->name) ?: 'contributor';
+        $username = $base;
+
+        for ($i = 2; static::withTrashed()->where('username', $username)->whereKeyNot($this->id)->exists(); $i++) {
+            $username = "{$base}-{$i}";
+        }
+
+        $this->forceFill(['username' => $username])->saveQuietly();
+
+        return $username;
     }
 
     /** The approved application that makes this user a contributor, if any. */

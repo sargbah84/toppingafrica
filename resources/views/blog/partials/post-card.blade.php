@@ -44,7 +44,11 @@
         @endif
         @if(isset($showAuthor) && $showAuthor && $post->author)
             <span class="text-gray-400">&#8226;</span>
-            <span class="text-muted dark:text-gray-400">By {{ $post->author->display_name }}</span>
+            @if($authorUrl = $post->author->contributorProfileUrl())
+                <a href="{{ $authorUrl }}" class="text-muted dark:text-gray-400 hover:text-primary transition-colors">By {{ $post->author->display_name }}</a>
+            @else
+                <span class="text-muted dark:text-gray-400">By {{ $post->author->display_name }}</span>
+            @endif
         @endif
     </div>
 

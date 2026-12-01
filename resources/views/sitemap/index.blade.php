@@ -8,6 +8,15 @@
         <priority>1.0</priority>
     </url>
 
+    {{-- Contributor bio pages --}}
+    @foreach($contributors as $contributor)
+    <url>
+        <loc>{{ $contributor->contributorProfileUrl() }}</loc>
+        <changefreq>weekly</changefreq>
+        <priority>0.5</priority>
+    </url>
+    @endforeach
+
     {{-- SEO landing pages --}}
     @foreach(array_keys(config('landing-pages', [])) as $landingSlug)
     <url>

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\ContributorApplicationController;
+use App\Http\Controllers\ContributorProfileController;
 use App\Http\Controllers\CreatorClaimController;
 use App\Http\Controllers\CreatorController;
 use App\Http\Controllers\CreatorSubmissionController;
@@ -104,6 +105,11 @@ Route::middleware('auth.register')->group(function () {
         ->middleware('verified')
         ->name('creators.submit');
 });
+
+// Public contributor bio pages (bylines on contributor articles link here).
+Route::get('/contributors/{username}', [ContributorProfileController::class, 'show'])
+    ->where('username', '[a-z0-9\-]+')
+    ->name('contributors.show');
 
 // Legacy redirect: any creator with a bookmarked /creator/dashboard URL
 // (or an open tab from before the refactor) lands on the new /dashboard.

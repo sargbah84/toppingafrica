@@ -27,10 +27,14 @@
                     <p class="text-sm text-green-800 dark:text-green-200">
                         You can submit up to {{ $application->monthlyLimit() }} articles a month, published under your name after an editor reviews them.
                     </p>
-                    <a href="{{ route('creator-submissions.create') }}"
-                       class="mt-4 inline-flex items-center px-4 py-2 bg-primary text-white text-sm font-semibold rounded-md hover:bg-primary-hover transition-colors">
-                        Submit an article
-                    </a>
+                    <div class="mt-4 flex flex-wrap items-center gap-4">
+                        <a href="{{ route('creator-submissions.create') }}"
+                           class="inline-flex items-center px-4 py-2 bg-primary text-white text-sm font-semibold rounded-md hover:bg-primary-hover transition-colors">
+                            Submit an article
+                        </a>
+                        <a href="{{ $user->contributorProfileUrl() }}" target="_blank" class="text-sm font-semibold text-green-800 dark:text-green-200 hover:underline">View your public page →</a>
+                        <a href="{{ route('dashboard.settings') }}" class="text-sm font-semibold text-green-800 dark:text-green-200 hover:underline">Edit your bio</a>
+                    </div>
                 </div>
             @elseif($application?->status === 'pending')
                 <div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-6">
