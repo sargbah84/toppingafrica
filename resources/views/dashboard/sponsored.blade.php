@@ -48,7 +48,12 @@
                                     </p>
                                     <p class="mt-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">{{ $submission->buyer_status }}</p>
                                     @if($submission->awaitingPayment() && ! $canPayOnline)
-                                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">We've emailed your invoice with a payment link.</p>
+                                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                                            We've emailed your invoice with payment details.
+                                            Can't find it? Check your spam folder, or email
+                                            <a href="mailto:{{ config('mail.from.address') }}?subject={{ rawurlencode('Invoice for '.$submission->reference) }}" class="text-primary hover:underline">{{ config('mail.from.address') }}</a>
+                                            quoting {{ $submission->reference }} and we'll resend it.
+                                        </p>
                                     @endif
                                 </div>
 

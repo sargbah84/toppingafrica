@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Activitylog\LogOptions;
@@ -80,9 +80,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(PromotionRequest::class);
     }
 
+    public function creatorSubmissions(): HasMany
+    {
+        return $this->hasMany(CreatorSubmission::class);
+    }
+
     public function getAvatarUrlAttribute(): string
     {
-        return $this->avatar ?? 'https://ui-avatars.com/api/?name=' . urlencode($this->name) . '&background=000000&color=ffffff';
+        return $this->avatar ?? 'https://ui-avatars.com/api/?name='.urlencode($this->name).'&background=000000&color=ffffff';
     }
 
     /**

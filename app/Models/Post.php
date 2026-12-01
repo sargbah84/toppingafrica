@@ -43,6 +43,7 @@ class Post extends Model implements HasMedia
         'reading_time',
         'is_featured',
         'is_sponsored',
+        'is_contributed',
         'pinned_section',
         'pinned_until',
         'ai_provider',
@@ -60,6 +61,7 @@ class Post extends Model implements HasMedia
         'reading_time' => 'integer',
         'is_featured' => 'boolean',
         'is_sponsored' => 'boolean',
+        'is_contributed' => 'boolean',
     ];
 
     protected static function boot(): void
@@ -76,6 +78,13 @@ class Post extends Model implements HasMedia
                 $post->slug = static::generateUniqueSlug($post->slug, $post->id);
             } elseif ($post->isDirty('title')) {
                 $post->slug = static::generateUniqueSlug((string) $post->title, $post->id);
+            }
+        });
+
+        // A creator's free submission going live: tell them (once).
+        static::updated(function (Post $post) {
+            if ($post->is_contributed && $post->wasChanged('status') && $post->status === 'published') {
+                CreatorSubmission::notifyPublished($post);
             }
         });
     }
@@ -257,7 +266,9 @@ class Post extends Model implements HasMedia
 
     /**
      * Post body for display. Sponsored posts get rel="sponsored" on every
-     * outbound link so paid links don't pass ranking signals (Google policy).
+     * outbound link so paid links don't pass ranking signals (Google policy);
+     * creator-submitted posts get rel="ugc nofollow" so free submissions
+     * can't be used as a backlink farm.
      */
     public function getRenderedContentAttribute(): string
     {
@@ -265,13 +276,19 @@ class Post extends Model implements HasMedia
         // body <h1>s (pasted or AI-generated) would make a second one.
         $content = preg_replace('/<(\/?)h1\b/i', '<$1h2', (string) $this->content) ?? (string) $this->content;
 
-        if (! $this->is_sponsored) {
+        $relValues = match (true) {
+            (bool) $this->is_sponsored => ['sponsored', 'noopener'],
+            (bool) $this->is_contributed => ['ugc', 'nofollow', 'noopener'],
+            default => null,
+        };
+
+        if ($relValues === null) {
             return $content;
         }
 
         $siteHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
 
-        return preg_replace_callback('/<a\b[^>]*>/i', function (array $match) use ($siteHost) {
+        return preg_replace_callback('/<a\b[^>]*>/i', function (array $match) use ($siteHost, $relValues) {
             $tag = $match[0];
 
             if (! preg_match('/\bhref\s*=\s*(["\'])(https?:\/\/[^"\']+)\1/i', $tag, $href)) {
@@ -284,12 +301,12 @@ class Post extends Model implements HasMedia
             }
 
             if (preg_match('/\brel\s*=\s*(["\'])(.*?)\1/i', $tag, $rel)) {
-                $values = array_unique(array_filter([...preg_split('/\s+/', trim($rel[2])), 'sponsored', 'noopener']));
+                $values = array_unique(array_filter([...preg_split('/\s+/', trim($rel[2])), ...$relValues]));
 
                 return str_replace($rel[0], 'rel="'.implode(' ', $values).'"', $tag);
             }
 
-            return substr($tag, 0, -1).' rel="sponsored noopener">';
+            return substr($tag, 0, -1).' rel="'.implode(' ', $relValues).'">';
         }, $content) ?? $content;
     }
 

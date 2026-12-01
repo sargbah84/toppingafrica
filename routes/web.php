@@ -3,12 +3,15 @@
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CreatorClaimController;
 use App\Http\Controllers\CreatorController;
+use App\Http\Controllers\CreatorSubmissionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SponsoredArticleController;
-use Illuminate\Support\Facades\Route;
+use App\Livewire\SubmitCreatorProfile;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 // Public blog routes
 Route::get('/', [BlogController::class, 'index'])->name('home');
@@ -27,18 +30,18 @@ Route::get('/tag/{slug}', [BlogController::class, 'tag'])->name('blog.tag');
 // to route('trending') / route('creators.index') (sitemap, schema markup,
 // homepage carousel, footer, etc.) automatically follows the canonical slug
 // the admin has chosen — even after a slug rename.
-Route::get('/_trending-redirect', function (\Illuminate\Http\Request $request) {
+Route::get('/_trending-redirect', function (Request $request) {
     $target = template_url('trending', '/');
     $qs = $request->getQueryString();
 
-    return redirect($qs ? $target . (str_contains($target, '?') ? '&' : '?') . $qs : $target);
+    return redirect($qs ? $target.(str_contains($target, '?') ? '&' : '?').$qs : $target);
 })->name('trending');
 
-Route::get('/_creators-redirect', function (\Illuminate\Http\Request $request) {
+Route::get('/_creators-redirect', function (Request $request) {
     $target = template_url('creators', '/');
     $qs = $request->getQueryString();
 
-    return redirect($qs ? $target . (str_contains($target, '?') ? '&' : '?') . $qs : $target);
+    return redirect($qs ? $target.(str_contains($target, '?') ? '&' : '?').$qs : $target);
 })->name('creators.index');
 Route::get('/creators/claim/{token}', [CreatorClaimController::class, 'show'])->name('creators.claim');
 Route::post('/creators/claim/{token}', [CreatorClaimController::class, 'update'])->name('creators.claim.update');
@@ -66,11 +69,20 @@ Route::middleware('auth')->group(function () {
             ->name('sponsored.store');
     });
 
+    // Free articles / press releases from creators with a live page.
+    Route::get('/dashboard/articles', [CreatorSubmissionController::class, 'index'])->name('dashboard.articles');
+    Route::middleware('verified')->group(function () {
+        Route::get('/dashboard/articles/new', [CreatorSubmissionController::class, 'create'])->name('creator-submissions.create');
+        Route::post('/dashboard/articles', [CreatorSubmissionController::class, 'store'])
+            ->middleware('throttle:6,1')
+            ->name('creator-submissions.store');
+    });
+
     // Authenticated creator profile edit routes — intentionally kept at
     // /creator/profile/* because they're semantically creator-specific
     // actions, not dashboard-area navigation. Moving them would break
     // any existing inbound links without meaningful benefit.
-    Route::get('/creator/submit', \App\Livewire\SubmitCreatorProfile::class)
+    Route::get('/creator/submit', SubmitCreatorProfile::class)
         ->middleware('verified')
         ->name('creators.submit');
 
@@ -131,6 +143,7 @@ Route::post('logout', function () {
     Auth::guard('web')->logout();
     request()->session()->invalidate();
     request()->session()->regenerateToken();
+
     return redirect('/login');
 })->middleware('auth')->name('logout');
 

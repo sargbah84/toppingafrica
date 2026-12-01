@@ -7,7 +7,7 @@
 
     Menu items are gated by Spatie role via $user->hasRole(). A regular
     user sees the MAIN + ACCOUNT sections. A creator additionally sees
-    the CREATOR section with their profiles, articles (soon), and perks
+    the CREATOR section with their perks
     (soon). Future roles (author, editor) will get their own sections
     when we build those surfaces.
 
@@ -41,13 +41,6 @@
                 <li>
                     <a href="#" title="Coming soon"
                        class="block px-3 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white transition-colors">
-                        Articles
-                        <span class="ml-1 text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">soon</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="#" title="Coming soon"
-                       class="block px-3 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white transition-colors">
                         Perks
                         <span class="ml-1 text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">soon</span>
                     </a>
@@ -56,12 +49,24 @@
         @endif
 
         {{-- PUBLISH section — for everyone, so a newly registered user can
-             find the sponsored-article form. Submitting one makes a
-             regular user a "contributor". --}}
+             find both ways to publish. "My articles" (free, for creators with
+             a live page) explains how to qualify to anyone who doesn't yet —
+             it's the pitch for setting up a creator page. Submitting a
+             sponsored article makes a regular user a "contributor". --}}
         <div class="mt-4 mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
             {{ $user->hasRole('contributor') ? 'Contributor' : 'Publish with us' }}
         </div>
         <ul class="space-y-1">
+            <li>
+                <a href="{{ route('dashboard.articles') }}"
+                   class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
+                          {{ request()->routeIs('dashboard.articles', 'creator-submissions.*')
+                             ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
+                             : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white' }}">
+                    My articles
+                    <span class="ml-1 text-[10px] uppercase tracking-wide text-green-600 dark:text-green-400">free</span>
+                </a>
+            </li>
             <li>
                 <a href="{{ route('dashboard.sponsored') }}"
                    class="block px-3 py-2 rounded-md text-sm font-medium transition-colors

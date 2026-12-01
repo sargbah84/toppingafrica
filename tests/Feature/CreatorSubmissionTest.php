@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Livewire\Admin\CreatorSubmissions;
+use App\Mail\CreatorSubmissionMail;
+use App\Models\Creator;
+use App\Models\CreatorSubmission;
+use App\Models\Post;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class CreatorSubmissionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Role::findOrCreate('creator', 'web');
+        Role::findOrCreate('regular', 'web');
+        config(['promotions.notify_email' => 'team@example.com', 'creator-submissions.monthly_limit' => 2]);
+    }
+
+    private function creatorUser(string $status = 'published'): array
+    {
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        $user->syncRoles(['creator']);
+
+        $creator = Creator::create([
+            'name' => 'Ada Beats',
+            'user_id' => $user->id,
+            'status' => $status,
+            'bio' => 'Producer.',
+            'country' => 'Ghana',
+            'category' => 'Music',
+        ]);
+
+        return [$user, $creator];
+    }
+
+    private function payload(Creator $creator, array $overrides = []): array
+    {
+        return $overrides + [
+            'creator_id' => $creator->id,
+            'kind' => 'press_release',
+            'title' => 'Ada Beats drops new Afrobeats EP',
+            'body' => "Accra producer Ada Beats released a new EP today.\n\n".trim(str_repeat('word ', 200)),
+            'links' => [
+                ['url' => 'https://open.spotify.com/album/x', 'label' => 'Listen on Spotify'],
+                ['url' => '', 'label' => ''],
+            ],
+            'rights_confirmed' => '1',
+        ];
+    }
+
+    public function test_creator_with_live_page_can_submit_for_free(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+
+        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertSee('2 of 2 submissions left');
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator))
+            ->assertRedirect(route('dashboard.articles'));
+
+        $submission = CreatorSubmission::sole();
+        $this->assertSame('pending', $submission->status);
+        $this->assertSame($creator->id, $submission->creator_id);
+        $this->assertSame([['url' => 'https://open.spotify.com/album/x', 'label' => 'Listen on Spotify']], $submission->links);
+
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'received' && $m->hasTo('ada@example.com'));
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'admin' && $m->hasTo('team@example.com'));
+
+        $this->actingAs($user)->get('/dashboard/articles')
+            ->assertOk()
+            ->assertSee('Ada Beats drops new Afrobeats EP')
+            ->assertSee('In review')
+            ->assertSee('1 of 2 free submissions left');
+    }
+
+    public function test_users_without_a_live_creator_page_cannot_submit(): void
+    {
+        [$user, $creator] = $this->creatorUser('pending');
+
+        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertSee('Set up your creator page');
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator))->assertRedirect();
+
+        $other = User::factory()->create();
+        $this->actingAs($other)->post('/dashboard/articles', $this->payload($creator))->assertRedirect();
+
+        $this->assertDatabaseCount('creator_submissions', 0);
+    }
+
+    public function test_cannot_submit_for_someone_elses_creator_page(): void
+    {
+        [$user] = $this->creatorUser();
+        $foreign = Creator::create(['name' => 'Someone Else', 'status' => 'published', 'bio' => 'x', 'country' => 'Kenya', 'category' => 'Tech']);
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($foreign))->assertSessionHasErrors('creator_id');
+        $this->assertDatabaseCount('creator_submissions', 0);
+    }
+
+    public function test_link_limit_is_enforced(): void
+    {
+        [$user, $creator] = $this->creatorUser();
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator, ['links' => [
+            ['url' => 'https://a.example'], ['url' => 'https://b.example'], ['url' => 'https://c.example'],
+        ]]))->assertSessionHasErrors('links');
+    }
+
+    public function test_web_addresses_in_the_text_are_rejected(): void
+    {
+        [$user, $creator] = $this->creatorUser();
+
+        foreach (['Stream it at https://spam.example/now today.', 'Visit www.spam.example for more.'] as $sentence) {
+            $this->actingAs($user)
+                ->post('/dashboard/articles', $this->payload($creator, ['body' => $sentence."\n\n".trim(str_repeat('word ', 200))]))
+                ->assertSessionHasErrors(['body' => 'Please remove web addresses from the text and add them in the Links fields instead.']);
+        }
+
+        $this->assertDatabaseCount('creator_submissions', 0);
+    }
+
+    public function test_script_contents_are_removed_not_just_the_tags(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator, [
+            'title' => 'New EP<script>alert("t")</script>',
+            'body' => "Intro.<script>alert('xss')</script><style>p{}</style>\n\n".trim(str_repeat('word ', 200)),
+            'notes' => 'Hi <script>steal()',
+        ]))->assertSessionHasNoErrors();
+
+        $submission = CreatorSubmission::sole();
+        $this->assertSame('New EP', $submission->title);
+        $this->assertStringStartsWith('Intro.', $submission->body);
+        $this->assertStringNotContainsString('alert', $submission->body);
+        $this->assertStringNotContainsString('p{}', $submission->body);
+        $this->assertSame('Hi', $submission->notes);
+    }
+
+    public function test_errors_use_readable_field_names(): void
+    {
+        [$user, $creator] = $this->creatorUser();
+
+        $this->actingAs($user)
+            ->post('/dashboard/articles', $this->payload($creator, ['links' => [['url' => 'not a url']]]))
+            ->assertSessionHasErrors(['links.0.url' => 'The link 1 field must be a valid URL.']);
+    }
+
+    public function test_every_account_sees_my_articles_in_the_sidebar(): void
+    {
+        $regular = User::factory()->create();
+        $regular->syncRoles(['regular']);
+
+        $this->actingAs($regular)->get('/dashboard/articles')
+            ->assertOk()
+            ->assertSee(route('dashboard.articles'), false)
+            ->assertSee('My articles')
+            ->assertSee('Set up your creator page');
+    }
+
+    public function test_monthly_limit_points_to_sponsored_articles(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator))
+            ->assertRedirect(route('creator-submissions.create'));
+
+        $this->assertDatabaseCount('creator_submissions', 2);
+
+        $this->actingAs($user)->get('/dashboard/articles/new')
+            ->assertOk()
+            ->assertSee('Submit a sponsored article')
+            ->assertSee(route('sponsored.create'), false);
+
+        // Allowance resets next month.
+        $this->travelTo(now()->addMonthNoOverflow()->startOfMonth()->addDay());
+        $this->assertSame(2, CreatorSubmission::remainingThisMonth($user));
+    }
+
+    public function test_approving_creates_contributed_draft_and_publishing_emails_creator(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+
+        $staff = User::factory()->create(['is_staff' => true]);
+
+        Livewire::actingAs($staff)
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->call('approve')
+            ->assertRedirect();
+
+        $submission->refresh();
+        $post = Post::sole();
+        $this->assertSame('approved', $submission->status);
+        $this->assertSame($post->id, $submission->post_id);
+        $this->assertTrue($post->is_contributed);
+        $this->assertFalse($post->is_sponsored);
+        $this->assertSame('draft', $post->status);
+        $this->assertTrue($post->creators->contains($creator));
+        // The payload is a press release, so it's filed under Press Releases.
+        $this->assertSame(['press-releases'], $post->categories->pluck('slug')->all());
+
+        // Outbound links are ugc/nofollow.
+        $this->assertStringContainsString('rel="ugc nofollow noopener"', $post->rendered_content);
+
+        $post->publish();
+        $post->publish(); // second save mustn't re-send
+
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'published' && $m->hasTo('ada@example.com'));
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'published', 1);
+        $this->assertNotNull($submission->fresh()->published_notified_at);
+
+        $this->actingAs($user)->get('/dashboard/articles')->assertSee('Published')->assertSee('Boost it');
+    }
+
+    public function test_declining_emails_the_note(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->set('reviewNote', 'Reads like an advert.')
+            ->call('decline');
+
+        $this->assertSame('declined', $submission->fresh()->status);
+        $this->assertSame('Reads like an advert.', $submission->fresh()->review_note);
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'declined' && $m->hasTo('ada@example.com'));
+        $this->assertDatabaseCount('posts', 0);
+    }
+}

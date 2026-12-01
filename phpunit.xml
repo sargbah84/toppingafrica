@@ -29,6 +29,10 @@
         <env name="DB_USERNAME" value="root"/>
         <env name="DB_PASSWORD" value="root"/>
         <env name="MAIL_MAILER" value="array"/>
+        <!-- Tests that need online payments turn them on explicitly; don't inherit a local .env -->
+        <env name="PROMOTIONS_ONLINE_PAYMENTS" value="false"/>
+        <env name="STRIPE_SECRET" value=""/>
+        <env name="STRIPE_WEBHOOK_SECRET" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

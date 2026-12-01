@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Mail\CreatorSubmissionMail;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+
+/**
+ * A free article or press release submitted by a creator who owns a live
+ * creator page. Editors review it; approving turns it into a draft post.
+ */
+class CreatorSubmission extends Model implements HasMedia
+{
+    use InteractsWithMedia;
+
+    public const STATUSES = [
+        'pending' => 'Pending review',
+        'approved' => 'Approved',
+        'declined' => 'Declined',
+    ];
+
+    protected $fillable = [
+        'user_id',
+        'creator_id',
+        'kind',
+        'title',
+        'body',
+        'links',
+        'notes',
+        'status',
+        'post_id',
+        'review_note',
+        'reviewed_by',
+        'reviewed_at',
+        'published_notified_at',
+    ];
+
+    protected $casts = [
+        'links' => 'array',
+        'reviewed_at' => 'datetime',
+        'published_notified_at' => 'datetime',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (CreatorSubmission $submission) {
+            if (empty($submission->reference)) {
+                do {
+                    $reference = 'CS-'.Str::upper(Str::random(6));
+                } while (static::where('reference', $reference)->exists());
+
+                $submission->reference = $reference;
+            }
+        });
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('images');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(Creator::class);
+    }
+
+    public function post(): BelongsTo
+    {
+        return $this->belongsTo(Post::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'reference';
+    }
+
+    /** Creator pages this user may submit for: claimed and live. */
+    public static function eligibleCreators(User $user): Collection
+    {
+        return $user->claimedCreators()->published()->orderBy('name')->get();
+    }
+
+    /** Submissions this user has made in the current calendar month. */
+    public static function usedThisMonth(User $user): int
+    {
+        return static::where('user_id', $user->id)
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->count();
+    }
+
+    public static function remainingThisMonth(User $user): int
+    {
+        return max(0, (int) config('creator-submissions.monthly_limit') - static::usedThisMonth($user));
+    }
+
+    public function getKindLabelAttribute(): string
+    {
+        return config("creator-submissions.kinds.{$this->kind}", Str::headline($this->kind));
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUSES[$this->status] ?? Str::headline($this->status);
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->post?->status === 'published';
+    }
+
+    /** Status as the creator sees it in their dashboard. */
+    public function getCreatorStatusAttribute(): string
+    {
+        return match (true) {
+            $this->isPublished() => 'Published',
+            $this->status === 'approved' => 'Approved — being prepared',
+            $this->status === 'declined' => 'Not accepted',
+            default => 'In review',
+        };
+    }
+
+    /** The submitted text as post HTML, with the creator's links in a closing paragraph. */
+    public function bodyHtml(): string
+    {
+        $html = collect(preg_split('/\R{2,}/', trim($this->body)))
+            ->filter(fn (string $paragraph) => trim($paragraph) !== '')
+            ->map(fn (string $paragraph) => '<p>'.nl2br(e(trim($paragraph))).'</p>')
+            ->implode('');
+
+        $links = collect($this->links ?? [])
+            ->filter(fn ($link) => filled($link['url'] ?? null))
+            ->map(fn (array $link) => '<a href="'.e($link['url']).'">'.e(filled($link['label'] ?? null) ? $link['label'] : $link['url']).'</a>');
+
+        return $links->isEmpty() ? $html : $html.'<p><strong>Learn more:</strong> '.$links->implode(' · ').'</p>';
+    }
+
+    /** Emails the creator once when their submission's post goes live. */
+    public static function notifyPublished(Post $post): void
+    {
+        $submission = static::with(['user', 'creator'])
+            ->where('post_id', $post->id)
+            ->whereNull('published_notified_at')
+            ->first();
+
+        if (! $submission || ! $submission->user) {
+            return;
+        }
+
+        $submission->forceFill(['published_notified_at' => now()])->save();
+
+        try {
+            Mail::to($submission->user->email)->send(new CreatorSubmissionMail($submission->setRelation('post', $post), 'published'));
+        } catch (\Throwable $e) {
+            Log::error('Creator submission published email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+        }
+    }
+
+    public static function wordCount(string $text): int
+    {
+        return count(preg_split('/\s+/u', trim(strip_tags($text)), -1, PREG_SPLIT_NO_EMPTY));
+    }
+}

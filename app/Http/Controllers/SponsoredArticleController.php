@@ -85,6 +85,15 @@ class SponsoredArticleController extends Controller
         ], [
             'rights_confirmed.accepted' => 'Please confirm you own or have permission to publish this article.',
             'terms.accepted' => 'Please accept the sponsored article terms.',
+        ], [
+            'subject_name' => 'company / brand name',
+            'title' => 'headline',
+            'article_body' => 'article text',
+            'primary_url' => 'link',
+            'anchor_text' => 'link text',
+            'description' => 'notes for editors',
+            'preferred_date' => 'preferred publish date',
+            'assets.*' => 'image :position',
         ]);
 
         $this->verifyTurnstile($request, 'sponsored_article');
@@ -97,7 +106,7 @@ class SponsoredArticleController extends Controller
             // The account's verified address, not a typed one.
             'email' => $user->email,
             'promo_type' => PromotionRequest::SPONSORED_ARTICLE,
-            'article_body' => trim(strip_tags($data['article_body'])),
+            'article_body' => plain_text($data['article_body']),
             'description' => $data['description'] ?? '',
             'addons' => [],
             'amount' => $this->pricing->total($data['package'], []),

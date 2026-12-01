@@ -4,6 +4,22 @@ declare(strict_types=1);
 
 use App\Models\Page;
 
+if (! function_exists('plain_text')) {
+    /**
+     * Turns user-pasted text into plain text. Unlike strip_tags() alone, the
+     * contents of script/style-like elements are dropped too, so
+     * "<script>alert(1)</script>" doesn't leave "alert(1)" in the text.
+     */
+    function plain_text(string $text): string
+    {
+        $text = preg_replace('#<(script|style|noscript|iframe|template|object)\b[^>]*>.*?</\1\s*>#is', ' ', $text) ?? $text;
+        // An unclosed one swallows the rest, as a browser would.
+        $text = preg_replace('#<(script|style|noscript|iframe|template|object)\b.*$#is', '', $text) ?? $text;
+
+        return trim(strip_tags($text));
+    }
+}
+
 if (! function_exists('template_url')) {
     /**
      * Resolve the public URL of the canonical published page that uses the
@@ -21,7 +37,7 @@ if (! function_exists('template_url')) {
             return $fallback;
         }
 
-        return url('/' . $page->slug);
+        return url('/'.$page->slug);
     }
 }
 
@@ -48,12 +64,12 @@ if (! function_exists('nofollow_ad_links')) {
                         $tokens[] = $needed;
                     }
                 }
-                $newRel = 'rel="' . implode(' ', $tokens) . '"';
+                $newRel = 'rel="'.implode(' ', $tokens).'"';
 
-                return '<a' . preg_replace('/\brel\s*=\s*(["\']).*?\1/i', $newRel, $attrs) . '>';
+                return '<a'.preg_replace('/\brel\s*=\s*(["\']).*?\1/i', $newRel, $attrs).'>';
             }
 
-            return '<a' . $attrs . ' rel="nofollow sponsored noopener">';
+            return '<a'.$attrs.' rel="nofollow sponsored noopener">';
         }, $html) ?? $html;
     }
 }

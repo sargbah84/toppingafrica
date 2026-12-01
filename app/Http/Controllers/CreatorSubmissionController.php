@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Http\Concerns\VerifiesTurnstile;
+use App\Mail\CreatorSubmissionMail;
+use App\Models\CreatorSubmission;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/**
+ * Free articles / press releases from creators who own a live creator page.
+ * Always reviewed by an editor; links are published rel="ugc nofollow".
+ * Past the monthly allowance, creators are pointed at the paid
+ * Sponsored Article instead.
+ */
+class CreatorSubmissionController extends Controller
+{
+    use VerifiesTurnstile;
+
+    /** Web addresses in submitted text: http(s):// or www. */
+    private const URL_PATTERN = '~(?:\bhttps?://|\bwww\.)\S+~i';
+
+    /** The user's free submissions, under /dashboard. */
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+
+        return view('dashboard.articles', [
+            'user' => $user,
+            'submissions' => $user->creatorSubmissions()->with(['creator', 'post'])->latest()->get(),
+            'eligible' => CreatorSubmission::eligibleCreators($user)->isNotEmpty(),
+            'remaining' => CreatorSubmission::remainingThisMonth($user),
+            'limit' => (int) config('creator-submissions.monthly_limit'),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        $user = $request->user();
+
+        return view('creator-submissions.create', [
+            'creators' => CreatorSubmission::eligibleCreators($user),
+            'remaining' => CreatorSubmission::remainingThisMonth($user),
+            'limit' => (int) config('creator-submissions.monthly_limit'),
+            'kinds' => config('creator-submissions.kinds'),
+            'minWords' => (int) config('creator-submissions.min_words'),
+            'maxWords' => (int) config('creator-submissions.max_words'),
+            'maxLinks' => (int) config('creator-submissions.max_links'),
+            'maxImages' => (int) config('creator-submissions.max_images'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $creators = CreatorSubmission::eligibleCreators($user);
+
+        if ($creators->isEmpty()) {
+            return redirect()->route('creator-submissions.create');
+        }
+
+        if (CreatorSubmission::remainingThisMonth($user) === 0) {
+            return redirect()->route('creator-submissions.create')
+                ->with('error', "You've used this month's free submissions. You can still publish it as a sponsored article.");
+        }
+
+        $minWords = (int) config('creator-submissions.min_words');
+        $maxWords = (int) config('creator-submissions.max_words');
+
+        $data = $request->validate([
+            'creator_id' => ['required', 'integer', Rule::in($creators->pluck('id')->all())],
+            'kind' => ['required', 'string', Rule::in(array_keys(config('creator-submissions.kinds')))],
+            'title' => ['required', 'string', 'max:200'],
+            'body' => ['required', 'string', 'max:30000', function (string $attribute, mixed $value, \Closure $fail) use ($minWords, $maxWords) {
+                $words = CreatorSubmission::wordCount((string) $value);
+
+                if ($words < $minWords) {
+                    $fail("Your text is {$words} words. It needs at least {$minWords}.");
+                } elseif ($words > $maxWords) {
+                    $fail("Your text is {$words} words. The limit is {$maxWords}.");
+                }
+            }, function (string $attribute, mixed $value, \Closure $fail) {
+                // Links belong in the Links fields (max 2, ugc/nofollow), not the text.
+                if (preg_match(self::URL_PATTERN, plain_text((string) $value))) {
+                    $fail('Please remove web addresses from the text and add them in the Links fields instead.');
+                }
+            }],
+            'links' => ['nullable', 'array', 'max:'.(int) config('creator-submissions.max_links')],
+            'links.*.url' => ['nullable', 'url:http,https', 'max:500'],
+            'links.*.label' => ['nullable', 'string', 'max:80'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'images' => ['nullable', 'array', 'max:'.(int) config('creator-submissions.max_images')],
+            'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'rights_confirmed' => ['accepted'],
+        ], [
+            'creator_id.in' => 'Choose one of your published creator pages.',
+            'rights_confirmed.accepted' => 'Please confirm the text and images are yours to publish.',
+            'links.max' => 'You can add up to :max links.',
+            'images.max' => 'You can upload up to :max images.',
+        ], [
+            'creator_id' => 'creator page',
+            'kind' => 'type',
+            'title' => 'headline',
+            'body' => 'text',
+            'links.*.url' => 'link :position',
+            'links.*.label' => 'link :position label',
+            'notes' => 'notes for editors',
+            'images.*' => 'image :position',
+        ]);
+
+        $this->verifyTurnstile($request, 'creator_submission');
+
+        $links = collect($data['links'] ?? [])
+            ->filter(fn ($link) => filled($link['url'] ?? null))
+            ->map(fn ($link) => ['url' => $link['url'], 'label' => trim((string) ($link['label'] ?? ''))])
+            ->values()
+            ->all();
+
+        $submission = CreatorSubmission::create([
+            'user_id' => $user->id,
+            'creator_id' => (int) $data['creator_id'],
+            'kind' => $data['kind'],
+            'title' => plain_text($data['title']),
+            'body' => plain_text($data['body']),
+            'links' => $links,
+            'notes' => filled($data['notes'] ?? null) ? plain_text($data['notes']) : null,
+            'status' => 'pending',
+        ]);
+
+        foreach ($request->file('images', []) as $file) {
+            $submission->addMedia($file)->toMediaCollection('images');
+        }
+
+        $submission->load(['user', 'creator']);
+        activity()->performedOn($submission)->causedBy($user)
+            ->log("Creator submission {$submission->reference} from {$submission->creator->name}");
+
+        try {
+            Mail::to($user->email)->send(new CreatorSubmissionMail($submission, 'received'));
+            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+                ->send(new CreatorSubmissionMail($submission, 'admin'));
+        } catch (\Throwable $e) {
+            Log::error('Creator submission email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('dashboard.articles')
+            ->with('success', "Thanks! Your {$submission->kind_label} is in review (reference {$submission->reference}). We'll email you when it's published.");
+    }
+}
