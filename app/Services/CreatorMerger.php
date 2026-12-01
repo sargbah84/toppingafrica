@@ -78,6 +78,8 @@ final class CreatorMerger
             $from->delete(); // cascades whatever wasn't moved (duplicate links, etc.)
         });
 
+        app(CreatorDuplicateFinder::class)->forget();
+
         return $summary;
     }
 

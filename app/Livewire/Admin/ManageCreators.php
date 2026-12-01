@@ -9,6 +9,7 @@ use App\Jobs\RepullCreatorJob;
 use App\Mail\CreatorClaimInvite;
 use App\Models\Creator;
 use App\Models\CreatorCandidate;
+use App\Services\CreatorDuplicateFinder;
 use App\Services\ClaudeBioService;
 use App\Services\CreatorAvatarService;
 use App\Services\CreatorSocialLinkBuilder;
@@ -1390,6 +1391,7 @@ class ManageCreators extends Component
                 'claimed' => Creator::where('status', 'claimed')->count(),
                 'pending_edits' => Creator::where('pending_claim_edit', true)->count(),
                 'rejected' => CreatorCandidate::pending()->count(),
+                'duplicates' => app(CreatorDuplicateFinder::class)->count(),
             ],
         ])->title('Manage Creators');
     }
