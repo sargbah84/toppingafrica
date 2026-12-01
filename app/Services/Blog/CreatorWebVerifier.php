@@ -77,10 +77,7 @@ final class CreatorWebVerifier
      */
     public static function cleanName(string $name): string
     {
-        $name = preg_replace('/\s*\(.*?\)\s*/u', ' ', $name) ?? $name;
-        $name = preg_replace('/^(dr|mr|mrs|ms|prof|sir|chief)\.?\s+/iu', '', trim($name)) ?? $name;
-
-        return trim((string) preg_replace('/\s+/u', ' ', $name));
+        return CreatorDiscoveryService::primaryName($name);
     }
 
     /**

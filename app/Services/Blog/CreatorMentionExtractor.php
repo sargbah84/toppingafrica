@@ -121,7 +121,7 @@ Content: {$body}
 
 Rules:
 - Include ONLY real African or African-diaspora people (musicians, content creators, influencers, founders, entrepreneurs, athletes, actors, artists) referenced BY FULL NAME in the article. Leave out non-African celebrities and historical/political figures.
-- Use their real proper name as written (e.g. "Khaby Lame", not "khaby" or "the creator").
+- Use the single name they are best known by (e.g. "Khaby Lame", not "khaby" or "the creator"). No brackets, aliases or titles: "Sabinus", not "Sabinus (Mr Funny)"; "Aproko Doctor", not "Aproko Doctor (Dr Chinonso Egemba)".
 - Do NOT include companies, brands, organizations, places, generic roles, or common words.
 - Do NOT invent people who are not in the article.
 - Include a person ONLY if you independently recognize them as a real, publicly known figure from your own knowledge. The article itself is NOT proof they exist: externally written articles sometimes contain fictional, composite, or illustrative people (e.g. example founders, case-study personas, "meet Amina, a trader in Lagos"). If you do not recognize the person, leave them out.

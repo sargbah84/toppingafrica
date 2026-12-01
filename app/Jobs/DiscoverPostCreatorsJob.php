@@ -16,7 +16,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 /**
  * Creator discovery for posts we didn't generate (external API / SEOJama).
@@ -80,7 +79,7 @@ class DiscoverPostCreatorsJob implements ShouldQueue
         $mentioned = array_values(array_filter(
             $mentioned,
             function (array $row) use ($verifier, $discovery, $post, $plainBody): bool {
-                if (Creator::where('slug', Str::slug($row['name']))->exists()
+                if ($discovery->findExisting($row['name']) !== null
                     || $verifier->verify($row['name'], $row['known_for'] ?? null)) {
                     return true;
                 }

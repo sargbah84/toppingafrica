@@ -58,7 +58,10 @@ final class CreatorDiscoveryService
         $seenSlugs = [];
 
         foreach ($mentioned as $row) {
-            $name = trim((string) ($row['name'] ?? ''));
+            $rawName = trim((string) ($row['name'] ?? ''));
+            // "Sabinus (Mr Funny)" is stored as "Sabinus" — the alias only
+            // helps matching, it isn't part of the name.
+            $name = self::primaryName($rawName);
             if ($name === '') {
                 continue;
             }
@@ -69,11 +72,11 @@ final class CreatorDiscoveryService
             }
             $seenSlugs[$slug] = true;
 
-            // Existing creator? Match on slug (variant-proof) — never create
-            // a duplicate, just reuse the record.
-            $existingId = Creator::query()->where('slug', $slug)->value('id');
-            if ($existingId !== null) {
-                $ids[] = (int) $existingId;
+            // Existing creator under any form of the name? Reuse it — never
+            // create a duplicate.
+            $existing = $this->findExisting($rawName);
+            if ($existing !== null) {
+                $ids[] = $existing->id;
 
                 continue;
             }
@@ -110,17 +113,68 @@ final class CreatorDiscoveryService
      */
     public function createApproved(string $name, array $row = []): ?Creator
     {
-        $existing = Creator::query()->where('slug', Str::slug($name))->first();
+        $existing = $this->findExisting($name);
         if ($existing !== null) {
             return $existing;
         }
 
-        $creator = $this->createPending(trim($name), $row);
+        $creator = $this->createPending(self::primaryName($name), $row);
         if ($creator !== null && $creator->wasRecentlyCreated) {
             EnrichCreatorJob::dispatch($creator->id);
         }
 
         return $creator;
+    }
+
+    /**
+     * The name a creator is stored under: honorifics and bracketed aliases
+     * removed. "Sabinus (Mr Funny)" -> "Sabinus", "Dr. Aisha Conteh" -> "Aisha Conteh".
+     */
+    public static function primaryName(string $name): string
+    {
+        $name = preg_replace('/\s*\(.*?\)\s*/u', ' ', $name) ?? $name;
+
+        return self::stripHonorific((string) preg_replace('/\s+/u', ' ', trim($name)));
+    }
+
+    /**
+     * Find an existing creator under any form of this name. Covers aliases
+     * in both directions:
+     *   - "Aproko Doctor (Dr Chinonso Egemba)" matches "Aproko Doctor" or "Chinonso Egemba"
+     *   - "BNXN" matches an existing "BNXN (Buju)"
+     * Matching is on slugs, so casing/spacing variants still collapse.
+     */
+    public function findExisting(string $name): ?Creator
+    {
+        $parts = [self::primaryName($name)];
+        if (preg_match('/\((.*?)\)/u', $name, $m)) {
+            $parts[] = self::stripHonorific(trim($m[1]));
+        }
+
+        $slugs = array_values(array_filter(array_unique(array_map(Str::slug(...), $parts))));
+        if ($slugs === []) {
+            return null;
+        }
+
+        return Creator::query()
+            ->where(function ($q) use ($slugs, $parts): void {
+                $q->whereIn('slug', $slugs);
+                foreach ($parts as $part) {
+                    if ($part !== '') {
+                        // Existing records stored with a bracketed alias.
+                        $q->orWhere('name', 'like', $part.' (%')
+                            ->orWhere('name', 'like', '%('.$part.')');
+                    }
+                }
+            })
+            ->orderByRaw("CASE WHEN status = 'published' THEN 0 ELSE 1 END")
+            ->oldest('id')
+            ->first();
+    }
+
+    private static function stripHonorific(string $name): string
+    {
+        return trim((string) preg_replace('/^(dr|mr|mrs|ms|prof|sir|chief)\.?\s+/iu', '', $name));
     }
 
     /**

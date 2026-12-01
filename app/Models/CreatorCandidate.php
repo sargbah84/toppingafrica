@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\Blog\CreatorDiscoveryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -33,7 +34,7 @@ class CreatorCandidate extends Model
      */
     public static function record(array $row, int $postId): void
     {
-        $name = trim($row['name']);
+        $name = CreatorDiscoveryService::primaryName($row['name']);
         $slug = Str::slug($name);
         if ($slug === '') {
             return;

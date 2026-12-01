@@ -131,12 +131,12 @@ class DiscoverCreatorsJob implements ShouldQueue
             }
 
             // Duplicate detection on the normalized slug — variant-proof
-            // against the same person showing up as "Burna Boy" / "burna boy".
-            $slug = Str::slug($name);
-
-            if (Creator::where('slug', $slug)->exists()) {
+            // against "Burna Boy" / "burna boy" and bracketed aliases like
+            // "Sabinus (Mr Funny)". New records drop the alias.
+            if ($discovery->findExisting($name) !== null) {
                 continue;
             }
+            $name = CreatorDiscoveryService::primaryName($name);
 
             try {
                 $country = $creatorData['country'] ?? $this->country;
