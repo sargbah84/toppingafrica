@@ -214,6 +214,14 @@ class ContributorProgramTest extends TestCase
         $this->assertSame(route('contributor.apply'), session('url.intended'));
     }
 
+    public function test_unverified_applicant_returns_to_form_after_verifying(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->get('/dashboard/contributor')->assertOk()->assertSee('verify your email');
+        $this->assertSame(route('contributor.apply'), session('url.intended'));
+    }
+
     public function test_guests_creating_a_creator_profile_are_sent_to_sign_up(): void
     {
         $this->get('/creator/submit')->assertRedirect(route('register'));

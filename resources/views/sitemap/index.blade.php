@@ -17,6 +17,16 @@
     </url>
     @endforeach
 
+    {{-- CMS pages (listing sections refresh daily; static pages rarely change) --}}
+    @foreach($pages as $page)
+    <url>
+        <loc>{{ url('/'.$page->slug) }}</loc>
+        <lastmod>{{ $page->updated_at->toIso8601String() }}</lastmod>
+        <changefreq>{{ $page->isDynamicTemplate() ? 'daily' : 'monthly' }}</changefreq>
+        <priority>{{ $page->isDynamicTemplate() ? '0.8' : '0.5' }}</priority>
+    </url>
+    @endforeach
+
     {{-- Blog Posts --}}
     @foreach($posts as $post)
     <url>

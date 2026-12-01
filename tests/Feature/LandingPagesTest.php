@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Page;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,6 +47,19 @@ class LandingPagesTest extends TestCase
             ->assertSee(route('landing.creator-profile'))
             ->assertSee(route('landing.free-press-release'))
             ->assertSee(route('landing.write-for-us'));
+    }
+
+    public function test_sitemap_lists_cms_pages_once(): void
+    {
+        Page::create(['title' => 'Terms', 'slug' => 'terms', 'status' => 'published', 'template' => 'default']);
+        Page::create(['title' => 'Draft', 'slug' => 'draft-page', 'status' => 'draft', 'template' => 'default']);
+        Page::create(['title' => 'Contributors', 'slug' => 'contributors', 'status' => 'published', 'template' => 'default']);
+
+        $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
+
+        $this->assertStringContainsString(url('/terms'), $xml);
+        $this->assertStringNotContainsString(url('/draft-page'), $xml);
+        $this->assertSame(1, substr_count($xml, '<loc>'.url('/contributors').'</loc>'));
     }
 
     public function test_footer_shows_configured_social_icons_only(): void

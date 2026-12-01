@@ -27,6 +27,12 @@ class ContributorApplicationController extends Controller
     {
         $user = $request->user();
 
+        // New sign-ups land here unverified. Point the verification link's
+        // redirect back at this form (it otherwise goes to /dashboard).
+        if (! $user->hasVerifiedEmail()) {
+            $request->session()->put('url.intended', route('contributor.apply'));
+        }
+
         return view('contributor.apply', [
             'user' => $user,
             'application' => $user->latestContributorApplication(),

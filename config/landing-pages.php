@@ -115,7 +115,7 @@ return [
         'eyebrow' => 'Write for us',
         'heading' => 'Write for Topping Africa',
         'intro' => 'We publish stories about the creators, founders and ideas moving Africa forward. If you have news, insight or a story worth telling, there is a way to get it in front of our readers.',
-        'primary_cta' => ['label' => 'Apply to be a contributor', 'landing' => 'contributors'],
+        'primary_cta' => ['label' => 'Apply to be a contributor', 'route' => 'contributor.apply'],
         'secondary_cta' => ['label' => 'Read our latest stories', 'route' => 'home'],
         'benefits_heading' => 'What we publish',
         'benefits' => [
