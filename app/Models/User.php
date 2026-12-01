@@ -14,12 +14,20 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements HasMedia, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, LogsActivity, Notifiable, SoftDeletes;
+    use HasFactory, HasRoles, InteractsWithMedia, LogsActivity, Notifiable, SoftDeletes;
+
+    public function registerMediaCollections(): void
+    {
+        // Profile photo uploaded from Dashboard → Settings.
+        $this->addMediaCollection('avatar')->singleFile();
+    }
 
     protected $fillable = [
         'name',
@@ -147,9 +155,45 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->contributorApplications()->where('status', 'approved')->latest('id')->first();
     }
 
+    /** Uploaded photo, then the social sign-in avatar, then generated initials. */
     public function getAvatarUrlAttribute(): string
     {
-        return $this->avatar ?? 'https://ui-avatars.com/api/?name='.urlencode($this->name).'&background=000000&color=ffffff';
+        return $this->getFirstMediaUrl('avatar')
+            ?: ($this->avatar ?? 'https://ui-avatars.com/api/?name='.urlencode($this->name).'&background=000000&color=ffffff');
+    }
+
+    /**
+     * Saves a profile photo sent from the browser as a base64 data URL
+     * (the project's Livewire upload pattern) into the avatar collection.
+     */
+    public function setAvatarFromBase64(string $dataUrl, ?string $fileName = null): void
+    {
+        if (! preg_match('/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/', $dataUrl, $matches)) {
+            throw new \InvalidArgumentException('Please upload a JPG, PNG or WebP image.');
+        }
+
+        $binary = base64_decode($matches[2], true);
+        if ($binary === false || @getimagesizefromstring($binary) === false) {
+            throw new \InvalidArgumentException('That file is not a valid image.');
+        }
+        if (strlen($binary) > 5 * 1024 * 1024) {
+            throw new \InvalidArgumentException('Please use an image under 5 MB.');
+        }
+
+        $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$matches[1]];
+        $tmpPath = tempnam(sys_get_temp_dir(), 'avatar_').'.'.$extension;
+        file_put_contents($tmpPath, $binary);
+
+        try {
+            $this->addMedia($tmpPath)
+                ->usingFileName('avatar-'.$this->id.'-'.Str::random(6).'.'.$extension)
+                ->usingName(Str::limit((string) ($fileName ?: $this->name), 100))
+                ->toMediaCollection('avatar');
+        } finally {
+            if (file_exists($tmpPath)) {
+                @unlink($tmpPath);
+            }
+        }
     }
 
     /**

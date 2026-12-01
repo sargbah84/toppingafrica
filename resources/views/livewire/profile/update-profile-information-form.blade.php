@@ -14,6 +14,10 @@ new class extends Component
     public string $website = '';
     public bool $isContributor = false;
 
+    /** New profile photo as a base64 data URL (project upload pattern). */
+    public ?string $photoData = null;
+    public ?string $photoName = null;
+
     /**
      * Mount the component.
      */
@@ -48,6 +52,21 @@ new class extends Component
             $validated['website'] = $validated['website'] ?: null;
         }
 
+        if ($this->photoData) {
+            $this->validate(['photoData' => ['string', 'max:7500000']], ['photoData.max' => 'Please use an image under 5 MB.']);
+
+            try {
+                $user->setAvatarFromBase64($this->photoData, $this->photoName);
+            } catch (\InvalidArgumentException $e) {
+                $this->addError('photoData', $e->getMessage());
+
+                return;
+            }
+
+            $this->photoData = null;
+            $this->photoName = null;
+        }
+
         $user->fill($validated);
 
         if ($user->isDirty('email')) {
@@ -57,6 +76,14 @@ new class extends Component
         $user->save();
 
         $this->dispatch('profile-updated', name: $user->name);
+    }
+
+    public function removePhoto(): void
+    {
+        Auth::user()->clearMediaCollection('avatar');
+        $this->photoData = null;
+        $this->photoName = null;
+        $this->dispatch('profile-updated', name: Auth::user()->name);
     }
 
     /**
@@ -90,6 +117,47 @@ new class extends Component
     </header>
 
     <form wire:submit="updateProfileInformation" class="mt-6 space-y-6">
+        {{-- Profile photo: read in the browser as base64, saved via Media Library on Save. --}}
+        <div x-data="{
+                preview: null,
+                error: null,
+                pick(event) {
+                    const file = event.target.files[0];
+                    this.error = null;
+                    if (! file) return;
+                    if (! ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { this.error = 'Please choose a JPG, PNG or WebP image.'; return; }
+                    if (file.size > 5 * 1024 * 1024) { this.error = 'Please use an image under 5 MB.'; return; }
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        this.preview = e.target.result;
+                        $wire.set('photoData', e.target.result, false);
+                        $wire.set('photoName', file.name, false);
+                    };
+                    reader.readAsDataURL(file);
+                },
+             }">
+            <x-input-label :value="__('Profile photo')" />
+            <div class="mt-2 flex items-center gap-4">
+                <img :src="preview || @js(auth()->user()->avatar_url)" alt="" class="w-16 h-16 rounded-full object-cover bg-gray-100 dark:bg-gray-700">
+                <div class="flex flex-wrap items-center gap-3 text-sm">
+                    <button type="button" @click="$refs.photo.click()"
+                            class="px-3 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
+                        {{ __('Choose photo') }}
+                    </button>
+                    @if (auth()->user()->getFirstMedia('avatar'))
+                        <button type="button" wire:click="removePhoto" wire:confirm="Remove your profile photo?" class="text-gray-500 dark:text-gray-400 hover:text-red-600">
+                            {{ __('Remove') }}
+                        </button>
+                    @endif
+                    <span x-show="preview" x-cloak class="text-xs text-gray-500 dark:text-gray-400">{{ __('Click Save to keep it.') }}</span>
+                </div>
+                <input type="file" x-ref="photo" class="hidden" accept="image/jpeg,image/png,image/webp" @change="pick($event)">
+            </div>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('JPG, PNG or WebP, up to 5 MB. A square photo works best.') }}</p>
+            <p x-show="error" x-text="error" x-cloak class="mt-2 text-sm text-red-600"></p>
+            <x-input-error class="mt-2" :messages="$errors->get('photoData')" />
+        </div>
+
         <div>
             <x-input-label for="name" :value="__('Name')" />
             <x-text-input wire:model="name" id="name" name="name" type="text" class="mt-1 block w-full" required autofocus autocomplete="name" />

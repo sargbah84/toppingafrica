@@ -14,7 +14,9 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Livewire\Volt\Volt;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -250,6 +252,45 @@ class ContributorProgramTest extends TestCase
         $this->get('/sitemap.xml')->assertSee($url);
     }
 
+    public function test_user_can_upload_and_remove_a_profile_photo(): void
+    {
+        Storage::fake('public');
+        config(['media-library.disk_name' => 'public']);
+
+        $user = $this->approvedContributor();
+        $png = 'data:image/png;base64,'.base64_encode(self::pngBytes());
+
+        Volt::actingAs($user)
+            ->test('profile.update-profile-information-form')
+            ->set('photoData', $png)
+            ->set('photoName', 'me.png')
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors();
+
+        $user->refresh();
+        $this->assertNotNull($user->getFirstMedia('avatar'));
+        $this->assertStringContainsString('avatar-', $user->avatar_url);
+        $this->get($user->contributorProfileUrl())->assertSee($user->avatar_url, false);
+
+        Volt::actingAs($user)
+            ->test('profile.update-profile-information-form')
+            ->call('removePhoto');
+
+        $this->assertNull($user->fresh()->getFirstMedia('avatar'));
+        $this->assertStringContainsString('ui-avatars.com', $user->fresh()->avatar_url);
+    }
+
+    public function test_profile_photo_rejects_non_images(): void
+    {
+        $user = User::factory()->create();
+
+        Volt::actingAs($user)
+            ->test('profile.update-profile-information-form')
+            ->set('photoData', 'data:image/png;base64,'.base64_encode('not an image'))
+            ->call('updateProfileInformation')
+            ->assertHasErrors('photoData');
+    }
+
     public function test_non_contributors_have_no_bio_page(): void
     {
         $staff = User::factory()->create(['is_staff' => true, 'username' => 'editor']);
@@ -270,5 +311,11 @@ class ContributorProgramTest extends TestCase
             ->assertSee('Become a Topping Africa contributor')
             ->assertSee('up to 4 articles a month')
             ->assertDontSee(':contributor_limit');
+    }
+
+    /** A valid 1x1 PNG. */
+    private static function pngBytes(): string
+    {
+        return base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==');
     }
 }
