@@ -13,7 +13,9 @@
 | file) or "template" (a CMS page template, via template_url()).
 | Copy must stay true to how the product works — the free-submission
 | numbers are pulled from config/creator-submissions.php at render time
-| via the :limit / :max_links / :min_words / :max_words placeholders.
+| via the :limit / :max_links / :min_words / :max_words placeholders, and
+| :contributor_limit from the contributor default (Admin -> Settings).
+| Set 'in_footer' => false to leave a page out of the footer link list.
 |
 */
 
@@ -113,7 +115,7 @@ return [
         'eyebrow' => 'Write for us',
         'heading' => 'Write for Topping Africa',
         'intro' => 'We publish stories about the creators, founders and ideas moving Africa forward. If you have news, insight or a story worth telling, there is a way to get it in front of our readers.',
-        'primary_cta' => ['label' => 'Start writing', 'route' => 'creator-submissions.create'],
+        'primary_cta' => ['label' => 'Apply to be a contributor', 'landing' => 'contributors'],
         'secondary_cta' => ['label' => 'Read our latest stories', 'route' => 'home'],
         'benefits_heading' => 'What we publish',
         'benefits' => [
@@ -124,12 +126,12 @@ return [
             ['Business & careers', 'Practical insight for African entrepreneurs, freelancers and young professionals.'],
             ['Lifestyle & travel', 'Fashion, food, travel and the culture of African cities and the diaspora.'],
         ],
-        'steps_heading' => 'Two ways to contribute',
+        'steps_heading' => 'Three ways to contribute',
         'steps' => [
-            ['A', 'Creators — free', 'With a live creator profile you can submit :limit articles or press releases a month for free, each reviewed by our editors.'],
-            ['B', 'Brands & agencies — sponsored', 'Bring a finished article with a link to your site. Our editors review it first, and you only pay once it is approved.'],
-            ['✓', 'Our guidelines', 'Original, accurate and relevant to Africa or the diaspora. No spam, no copied content, and no material that is mainly an advert.'],
-            ['✎', 'Editing', 'Editors may edit headlines and copy for clarity, style and accuracy before publishing.'],
+            ['A', 'Writers — apply', 'Join our contributor program. Once our editors approve your application you can submit up to :contributor_limit articles a month under your own name.'],
+            ['B', 'Creators — free', 'With a live creator profile you can submit :limit articles or press releases a month for free, each reviewed by our editors.'],
+            ['C', 'Brands & agencies — sponsored', 'Bring a finished article with a link to your site. Our editors review it first, and you only pay once it is approved.'],
+            ['✓', 'Our guidelines', 'Original, accurate and relevant to Africa or the diaspora. No spam, no copied content, and no material that is mainly an advert. Editors may edit any piece before publishing.'],
         ],
         'callout' => [
             'heading' => 'Representing a brand or agency?',
@@ -137,14 +139,59 @@ return [
             'cta' => ['label' => 'Submit a sponsored article', 'template' => 'promote', 'anchor' => '#sponsored'],
         ],
         'faqs' => [
-            ['Do you accept guest posts?', 'Yes. Creators with a live profile can submit articles for free, and brands or agencies can submit sponsored articles. Every submission is reviewed by an editor.'],
-            ['Is writing for Topping Africa free?', 'It is free for creators with a live creator profile, up to :limit submissions a month. Sponsored articles from brands and agencies are paid, and you only pay once approved.'],
+            ['Do you accept guest posts?', 'Yes. Writers can apply to our contributor program, creators with a live profile can submit articles for free, and brands or agencies can submit sponsored articles. Every submission is reviewed by an editor.'],
+            ['Is writing for Topping Africa free?', 'Yes for approved contributors (up to :contributor_limit articles a month) and for creators with a live creator profile (up to :limit a month). Sponsored articles from brands and agencies are paid, and you only pay once approved.'],
             ['What topics do you cover?', 'African creators and influencers, tech and startups, music, film and the arts, business, innovation, lifestyle and travel. We focus on positive, forward-looking stories.'],
             ['How long should an article be?', 'Free submissions run from :min_words to :max_words words. Sponsored article lengths depend on the package you choose.'],
             ['Can I include links?', 'Free submissions can include up to :max_links links, which carry rel="ugc nofollow". Sponsored articles include a link to your site as part of the package.'],
             ['Do you accept content that has been published elsewhere?', 'We prefer original articles written for Topping Africa. If your piece has appeared elsewhere, say so in the notes when you submit it.'],
         ],
-        'related' => ['creator-profile', 'free-press-release'],
+        'related' => ['contributors', 'creator-profile'],
+    ],
+
+    'contributors' => [
+        'nav_label' => 'Become a contributor',
+        // The footer's About column already links here via the CMS page list.
+        'in_footer' => false,
+        'meta_title' => 'Become a Contributor: Write About African Creators, Tech & Culture',
+        'meta_description' => 'Join the Topping Africa contributor program. Apply, get approved by our editors, and publish up to :contributor_limit articles a month under your own byline.',
+        'keywords' => 'become a contributor, contributor program Africa, write for African publication, freelance writer Africa, African tech writer, guest contributor',
+        'eyebrow' => 'Contributors',
+        'heading' => 'Become a Topping Africa contributor',
+        'intro' => 'We are looking for writers who know the creators, founders and ideas moving Africa forward. Apply once, get approved by our editors, and publish under your own name.',
+        'primary_cta' => ['label' => 'Apply to be a contributor', 'route' => 'contributor.apply'],
+        'secondary_cta' => ['label' => 'What we publish', 'landing' => 'write-for-us'],
+        'benefits_heading' => 'Why write with us',
+        'benefits' => [
+            ['Your own byline', 'Every article is published under your name, with your author bio beneath it.'],
+            ['Edited by professionals', 'Our editors review every piece and help you sharpen it before it goes live.'],
+            ['A real audience', 'Reach readers across Africa and the diaspora who follow creators, tech, business and culture.'],
+            ['Build your portfolio', 'Published articles stay on Topping Africa permanently, ready to share with clients and editors.'],
+            ['Up to :contributor_limit articles a month', 'Submit from your dashboard whenever you have a story. Each one goes to our editors for review.'],
+            ['Track every piece', 'Your dashboard shows each article from review to publication, and we email you when it goes live.'],
+        ],
+        'steps_heading' => 'How it works',
+        'steps' => [
+            ['1', 'Create an account', 'Sign up for free and verify your email address.'],
+            ['2', 'Apply', 'Tell us about yourself, the topics you know and your first story idea, and link to things you have written.'],
+            ['3', 'Get screened', 'An editor reads every application and your writing samples. We email you either way.'],
+            ['4', 'Start writing', 'Once approved, submit articles from your dashboard. Editors review each one before it is published.'],
+        ],
+        'callout' => [
+            'heading' => 'Representing a brand or agency?',
+            'body' => 'The contributor program is for independent writers. To publish an article for a company, with a link to your site, use a sponsored article.',
+            'cta' => ['label' => 'Submit a sponsored article', 'template' => 'promote', 'anchor' => '#sponsored'],
+        ],
+        'faqs' => [
+            ['Who can become a contributor?', 'Writers, journalists, students, founders and specialists who know their subject and can write clearly about Africa or the African diaspora.'],
+            ['Is there an application process?', 'Yes. Every applicant is screened by our editors, who look at your writing samples and story idea before approving you.'],
+            ['How many articles can I publish?', 'Approved contributors can submit up to :contributor_limit articles a month. Every article is reviewed by an editor before it is published.'],
+            ['Will my name appear on my articles?', 'Yes. Contributor articles are published under your own byline, with your author bio.'],
+            ['Can I include links in my articles?', 'Yes, up to :max_links per article. Links in contributor articles are marked nofollow, in line with search engine guidelines.'],
+            ['What if my application is declined?', 'We will email you, usually with a note from the editor. You can apply again after 30 days.'],
+            ['Can I write sponsored or paid content as a contributor?', 'No. Contributor articles must be editorial. Paid placements go through our sponsored article option, which is clearly labelled.'],
+        ],
+        'related' => ['write-for-us', 'free-press-release'],
     ],
 
 ];

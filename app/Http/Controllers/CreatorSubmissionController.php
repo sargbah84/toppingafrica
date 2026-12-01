@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Free articles / press releases from creators who own a live creator page.
+ * Free articles / press releases from creators who own a live creator page,
+ * and from approved contributors (screened via ContributorApplication).
  * Always reviewed by an editor; links are published rel="ugc nofollow".
  * Past the monthly allowance, creators are pointed at the paid
  * Sponsored Article instead.
@@ -35,9 +36,10 @@ class CreatorSubmissionController extends Controller
         return view('dashboard.articles', [
             'user' => $user,
             'submissions' => $user->creatorSubmissions()->with(['creator', 'post'])->latest()->get(),
-            'eligible' => CreatorSubmission::eligibleCreators($user)->isNotEmpty(),
+            'eligible' => CreatorSubmission::canSubmit($user),
             'remaining' => CreatorSubmission::remainingThisMonth($user),
-            'limit' => (int) config('creator-submissions.monthly_limit'),
+            'limit' => CreatorSubmission::monthlyLimit($user),
+            'contributorApplication' => $user->latestContributorApplication(),
         ]);
     }
 
@@ -47,8 +49,9 @@ class CreatorSubmissionController extends Controller
 
         return view('creator-submissions.create', [
             'creators' => CreatorSubmission::eligibleCreators($user),
+            'isContributor' => $user->approvedContributorApplication() !== null,
             'remaining' => CreatorSubmission::remainingThisMonth($user),
-            'limit' => (int) config('creator-submissions.monthly_limit'),
+            'limit' => CreatorSubmission::monthlyLimit($user),
             'kinds' => config('creator-submissions.kinds'),
             'minWords' => (int) config('creator-submissions.min_words'),
             'maxWords' => (int) config('creator-submissions.max_words'),
@@ -61,8 +64,9 @@ class CreatorSubmissionController extends Controller
     {
         $user = $request->user();
         $creators = CreatorSubmission::eligibleCreators($user);
+        $isContributor = $user->approvedContributorApplication() !== null;
 
-        if ($creators->isEmpty()) {
+        if (! CreatorSubmission::canSubmit($user)) {
             return redirect()->route('creator-submissions.create');
         }
 
@@ -75,7 +79,8 @@ class CreatorSubmissionController extends Controller
         $maxWords = (int) config('creator-submissions.max_words');
 
         $data = $request->validate([
-            'creator_id' => ['required', 'integer', Rule::in($creators->pluck('id')->all())],
+            // Contributors may leave it empty to publish under their own byline.
+            'creator_id' => [$isContributor ? 'nullable' : 'required', 'integer', Rule::in($creators->pluck('id')->all())],
             'kind' => ['required', 'string', Rule::in(array_keys(config('creator-submissions.kinds')))],
             'title' => ['required', 'string', 'max:200'],
             'body' => ['required', 'string', 'max:30000', function (string $attribute, mixed $value, \Closure $fail) use ($minWords, $maxWords) {
@@ -125,7 +130,7 @@ class CreatorSubmissionController extends Controller
 
         $submission = CreatorSubmission::create([
             'user_id' => $user->id,
-            'creator_id' => (int) $data['creator_id'],
+            'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
             'kind' => $data['kind'],
             'title' => plain_text($data['title']),
             'body' => plain_text($data['body']),
@@ -140,7 +145,7 @@ class CreatorSubmissionController extends Controller
 
         $submission->load(['user', 'creator']);
         activity()->performedOn($submission)->causedBy($user)
-            ->log("Creator submission {$submission->reference} from {$submission->creator->name}");
+            ->log("Creator submission {$submission->reference} from ".($submission->creator?->name ?? "contributor {$user->name}"));
 
         try {
             Mail::to($user->email)->send(new CreatorSubmissionMail($submission, 'received'));

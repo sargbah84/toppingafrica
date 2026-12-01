@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BlogController;
+use App\Http\Controllers\ContributorApplicationController;
 use App\Http\Controllers\CreatorClaimController;
 use App\Http\Controllers\CreatorController;
 use App\Http\Controllers\CreatorSubmissionController;
@@ -78,6 +79,12 @@ Route::middleware('auth')->group(function () {
             ->middleware('throttle:6,1')
             ->name('creator-submissions.store');
     });
+
+    // Contributor program: apply here; an editor screens every application.
+    Route::get('/dashboard/contributor', [ContributorApplicationController::class, 'show'])->name('contributor.apply');
+    Route::post('/dashboard/contributor', [ContributorApplicationController::class, 'store'])
+        ->middleware(['verified', 'throttle:6,1'])
+        ->name('contributor.store');
 
     // Authenticated creator profile edit routes — intentionally kept at
     // /creator/profile/* because they're semantically creator-specific

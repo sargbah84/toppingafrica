@@ -201,6 +201,18 @@
             </div>
         </div>
 
+        {{-- Contributors --}}
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">Contributor Program</h3>
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Default articles per month</label>
+                    <input type="number" name="contributor_monthly_limit" min="1" max="100" value="{{ $settings['contributor_monthly_limit'] ?: config('contributors.default_monthly_limit') }}" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">How many articles an approved contributor can submit each month. Override it for one contributor on the <a href="{{ route('admin.contributors.index') }}" class="text-indigo-600 dark:text-indigo-400 hover:underline">Contributors</a> page.</p>
+                </div>
+            </div>
+        </div>
+
         {{-- SEO --}}
         <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6" x-data="{ trackingType: '{{ ($settings['google_tag_manager_id'] ?? '') ? 'gtm' : 'ga' }}' }">
             <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-4">SEO & Tracking</h3>

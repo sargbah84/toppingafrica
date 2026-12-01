@@ -34,10 +34,18 @@
                     Sponsored
                 </a>
             @elseif($post->is_contributed)
-                <span title="Submitted by the creator and reviewed by Topping Africa editors."
-                      class="inline-flex items-center gap-1.5 mb-4 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-bold uppercase tracking-wide">
-                    Creator submission
-                </span>
+                {{-- Contributor pieces carry a non-staff author's byline; creator pieces stay under staff. --}}
+                @if($post->author && ! $post->author->is_staff && ! $post->author->is_super_admin)
+                    <a href="{{ route('landing.contributors') }}" title="Written by a Topping Africa contributor and reviewed by our editors."
+                       class="inline-flex items-center gap-1.5 mb-4 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-bold uppercase tracking-wide hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                        Contributor
+                    </a>
+                @else
+                    <span title="Submitted by the creator and reviewed by Topping Africa editors."
+                          class="inline-flex items-center gap-1.5 mb-4 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-bold uppercase tracking-wide">
+                        Creator submission
+                    </span>
+                @endif
             @endif
             <h1 class="text-3xl md:text-[2.8rem] font-black leading-tight text-gray-900 dark:text-white mb-6">
                 {{ $post->title }}

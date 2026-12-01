@@ -85,6 +85,23 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(CreatorSubmission::class);
     }
 
+    public function contributorApplications(): HasMany
+    {
+        return $this->hasMany(ContributorApplication::class);
+    }
+
+    /** The most recent contributor application, whatever its status. */
+    public function latestContributorApplication(): ?ContributorApplication
+    {
+        return $this->contributorApplications()->latest('id')->first();
+    }
+
+    /** The approved application that makes this user a contributor, if any. */
+    public function approvedContributorApplication(): ?ContributorApplication
+    {
+        return $this->contributorApplications()->where('status', 'approved')->latest('id')->first();
+    }
+
     public function getAvatarUrlAttribute(): string
     {
         return $this->avatar ?? 'https://ui-avatars.com/api/?name='.urlencode($this->name).'&background=000000&color=ffffff';

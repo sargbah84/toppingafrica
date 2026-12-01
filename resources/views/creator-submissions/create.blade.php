@@ -10,13 +10,16 @@
     </a>
     <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-2">Submit an article or press release</h1>
 
-    @if($creators->isEmpty())
+    @if($limit === 0)
         <div class="max-w-2xl rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6">
             <p class="text-sm text-gray-600 dark:text-gray-400">
-                Free submissions are for creators with a live Topping Africa page. Set up (or claim) your creator page first —
-                once it's approved you can submit {{ $limit }} articles or press releases a month for free.
+                Free submissions are for creators with a live Topping Africa page and for approved contributors.
+                Set up (or claim) your creator page, or apply to write for us as a contributor.
             </p>
-            <a href="{{ route('creators.submit') }}" class="mt-3 inline-block text-sm font-semibold text-primary hover:underline">Set up your creator page →</a>
+            <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                <a href="{{ route('creators.submit') }}" class="text-sm font-semibold text-primary hover:underline">Set up your creator page →</a>
+                <a href="{{ route('contributor.apply') }}" class="text-sm font-semibold text-primary hover:underline">Apply to be a contributor →</a>
+            </div>
             <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
                 Need it published now? <a href="{{ route('sponsored.create') }}" class="text-primary hover:underline">Submit a sponsored article</a> instead.
             </p>
@@ -39,8 +42,9 @@
         </div>
     @else
         <p class="text-gray-600 dark:text-gray-400 mb-8 max-w-2xl">
-            Free for creators: {{ $remaining }} of {{ $limit }} submissions left this month. Our editors review every piece and may edit it
-            for length and style. Published pieces are linked to your creator page. Want it on the homepage or shared on our socials?
+            {{ $remaining }} of {{ $limit }} submissions left this month. Our editors review every piece and may edit it
+            for length and style. {{ $isContributor ? 'Contributor pieces are published under your own name.' : 'Published pieces are linked to your creator page.' }}
+            Want it on the homepage or shared on our socials?
             <a href="{{ template_url('promote') }}" class="text-primary hover:underline">See promotion packages</a>.
         </p>
 
@@ -63,15 +67,25 @@
 
             <fieldset class="space-y-4">
                 <div class="grid gap-4 sm:grid-cols-2">
+                    @if($creators->isNotEmpty())
                     <div>
-                        <label for="creator_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Creator page *</label>
-                        <select id="creator_id" name="creator_id" required
+                        <label for="creator_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ $isContributor ? 'Publish as *' : 'Creator page *' }}</label>
+                        <select id="creator_id" name="creator_id" @required(! $isContributor)
                                 class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-primary focus:ring-primary">
+                            @if($isContributor)
+                                <option value="">Contributor — byline {{ auth()->user()->name }}</option>
+                            @endif
                             @foreach($creators as $creator)
-                                <option value="{{ $creator->id }}" @selected((int) old('creator_id') === $creator->id)>{{ $creator->name }}</option>
+                                <option value="{{ $creator->id }}" @selected((int) old('creator_id') === $creator->id)>{{ $isContributor ? 'Creator page — '.$creator->name : $creator->name }}</option>
                             @endforeach
                         </select>
                     </div>
+                    @else
+                    <div>
+                        <p class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Byline</p>
+                        <p class="py-2 text-sm text-gray-900 dark:text-white">{{ auth()->user()->name }} <span class="text-gray-500 dark:text-gray-400">(contributor)</span></p>
+                    </div>
+                    @endif
                     <div>
                         <label for="kind" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Type *</label>
                         <select id="kind" name="kind" required

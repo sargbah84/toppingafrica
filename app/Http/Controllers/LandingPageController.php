@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\ContributorApplication;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -45,6 +46,7 @@ final class LandingPageController extends Controller
     private function fillPlaceholders(array $data): array
     {
         $replace = [
+            ':contributor_limit' => (string) ContributorApplication::defaultMonthlyLimit(),
             ':limit' => (string) config('creator-submissions.monthly_limit'),
             ':max_links' => (string) config('creator-submissions.max_links'),
             ':min_words' => number_format((int) config('creator-submissions.min_words')),

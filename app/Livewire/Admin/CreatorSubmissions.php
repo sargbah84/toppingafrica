@@ -73,7 +73,9 @@ class CreatorSubmissions extends Component
 
         $post = DB::transaction(function () use ($submission) {
             $post = Post::create([
-                'author_id' => auth()->id(),
+                // Contributor pieces carry the contributor's own byline;
+                // creator pieces stay under the editor (creator is attached).
+                'author_id' => $submission->isContributorPiece() ? $submission->user_id : auth()->id(),
                 'title' => $submission->title,
                 'content' => $submission->bodyHtml(),
                 'post_type' => 'article',
@@ -81,7 +83,9 @@ class CreatorSubmissions extends Component
                 'is_contributed' => true,
             ]);
 
-            $post->creators()->syncWithoutDetaching([$submission->creator_id]);
+            if ($submission->creator_id) {
+                $post->creators()->syncWithoutDetaching([$submission->creator_id]);
+            }
 
             // Press releases are filed under their own category; articles are
             // categorised by the editor like any other post.
@@ -177,7 +181,8 @@ class CreatorSubmissions extends Component
                 $term = '%'.$this->search.'%';
                 $q->where(fn ($q) => $q->where('reference', 'like', $term)
                     ->orWhere('title', 'like', $term)
-                    ->orWhereHas('creator', fn ($q) => $q->where('name', 'like', $term)));
+                    ->orWhereHas('creator', fn ($q) => $q->where('name', 'like', $term))
+                    ->orWhereHas('user', fn ($q) => $q->where('name', 'like', $term)));
             })
             ->latest()
             ->paginate(20);

@@ -36,18 +36,26 @@
                 <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center">
                     <h2 class="text-base font-bold text-gray-900 dark:text-white mb-2">Publish your story on Topping Africa — free</h2>
                     <p class="text-sm text-gray-500 dark:text-gray-400 max-w-lg mx-auto">
-                        Creators with a live Topping Africa page can submit {{ $limit }} articles or press releases a month for free.
-                        Set up your creator page first; once it's approved, come back here to submit.
+                        Creators with a live Topping Africa page can submit {{ config('creator-submissions.monthly_limit') }} articles or press releases a month for free,
+                        and approved contributors can write for us under their own name.
                     </p>
-                    <a href="{{ route('creators.submit') }}" class="mt-4 inline-block text-sm font-semibold text-primary hover:underline">
-                        Set up your creator page →
-                    </a>
+                    @if($contributorApplication?->status === 'pending')
+                        <p class="mt-3 text-sm text-amber-700 dark:text-amber-300">Your contributor application ({{ $contributorApplication->reference }}) is being reviewed.</p>
+                    @endif
+                    <div class="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2">
+                        <a href="{{ route('creators.submit') }}" class="text-sm font-semibold text-primary hover:underline">
+                            Set up your creator page →
+                        </a>
+                        <a href="{{ route('contributor.apply') }}" class="text-sm font-semibold text-primary hover:underline">
+                            {{ $contributorApplication ? 'Contributor application status →' : 'Apply to be a contributor →' }}
+                        </a>
+                    </div>
                 </div>
             @elseif($submissions->isEmpty())
                 <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center">
                     <p class="text-sm text-gray-500 dark:text-gray-400 max-w-lg mx-auto">
                         Got a new release, launch, milestone or story? Send it to us as an article or press release.
-                        Our editors review every submission, and published pieces are linked to your creator page.
+                        Our editors review every submission before it is published.
                     </p>
                     <a href="{{ route('creator-submissions.create') }}" class="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
                         Submit your first article →
@@ -63,7 +71,7 @@
                                 <div class="flex-1 min-w-0">
                                     <h3 class="text-base font-bold text-gray-900 dark:text-white">{{ $submission->title }}</h3>
                                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                                        {{ $submission->reference }} &middot; {{ $submission->kind_label }} &middot; {{ $submission->creator?->name }}
+                                        {{ $submission->reference }} &middot; {{ $submission->kind_label }} &middot; {{ $submission->creator?->name ?? 'Contributor byline' }}
                                         &middot; Submitted {{ $submission->created_at->format('M j, Y') }}
                                     </p>
                                     <p class="mt-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">{{ $submission->creator_status }}</p>

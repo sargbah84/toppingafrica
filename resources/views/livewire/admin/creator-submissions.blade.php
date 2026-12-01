@@ -14,8 +14,8 @@
 
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p class="text-sm text-gray-600 dark:text-gray-400">
-            Free articles and press releases from creators with a live page ({{ config('creator-submissions.monthly_limit') }}/month each).
-            Approving creates a draft post linked to the creator; its outbound links render <code>rel="ugc nofollow"</code>.
+            Free articles and press releases from creators with a live page ({{ config('creator-submissions.monthly_limit') }}/month each)
+            and approved contributors. Approving creates a draft post (linked to the creator, or under the contributor's byline); its outbound links render <code>rel="ugc nofollow"</code>.
         </p>
         <input wire:model.live.debounce.300ms="search" type="text" placeholder="Search submissions…"
                class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm w-64">
@@ -56,7 +56,11 @@
                             <div class="text-xs text-gray-500 dark:text-gray-400">{{ $submission->kind_label }} · {{ number_format(\App\Models\CreatorSubmission::wordCount($submission->body)) }} words</div>
                         </td>
                         <td class="px-4 py-3 text-gray-700 dark:text-gray-300">
-                            {{ $submission->creator?->name ?? '—' }}
+                            @if($submission->creator)
+                                {{ $submission->creator->name }}
+                            @else
+                                {{ $submission->user?->name }} <span class="text-xs text-gray-500 dark:text-gray-400">(contributor)</span>
+                            @endif
                         </td>
                         <td class="px-4 py-3">
                             <span @class([
@@ -105,7 +109,7 @@
                             @if($selected->creator)
                                 <a href="{{ $selected->creator->public_url }}" target="_blank" rel="noopener" class="text-indigo-600 dark:text-indigo-400 hover:underline">{{ $selected->creator->name }}</a>
                             @else
-                                —
+                                None — contributor piece, byline <strong>{{ $selected->user?->name }}</strong>
                             @endif
                         </dd>
                         <dt class="text-gray-500 dark:text-gray-400">Account</dt>
@@ -163,7 +167,7 @@
                     @if($selected->status === 'pending')
                         <div class="space-y-4">
                             <div>
-                                <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the creator <span class="font-normal text-gray-500">(included in the decline email)</span></label>
+                                <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the {{ $selected->creator_id ? 'creator' : 'contributor' }} <span class="font-normal text-gray-500">(included in the decline email)</span></label>
                                 <textarea wire:model="reviewNote" rows="3" maxlength="2000"
                                           class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
                                 @error('reviewNote') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
@@ -180,7 +184,7 @@
                                 </button>
                             </div>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
-                                Approving creates a draft post (creator attached, cover image set{{ $selected->kind === 'press_release' ? ', filed under Press Releases' : '' }}) and opens the editor. The creator is emailed automatically when you publish it.
+                                Approving creates a draft post ({{ $selected->creator_id ? 'creator attached' : 'contributor byline' }}, cover image set{{ $selected->kind === 'press_release' ? ', filed under Press Releases' : '' }}) and opens the editor. The creator is emailed automatically when you publish it.
                             </p>
                         </div>
                     @elseif($selected->status === 'approved' && $selected->post_id)

@@ -37,7 +37,7 @@ class CreatorSubmissionMail extends Mailable
 
         return new Envelope(subject: match ($this->type) {
             'received' => "We've received your {$this->kind()} ({$this->submission->reference})",
-            'admin' => "New creator {$this->kind()}: {$title}",
+            'admin' => ($this->submission->creator ? 'New creator ' : 'New contributor ')."{$this->kind()}: {$title}",
             'declined' => "Update on your {$this->kind()} ({$this->submission->reference})",
             'published' => "You're live on Topping Africa: {$title}",
         });
@@ -46,14 +46,15 @@ class CreatorSubmissionMail extends Mailable
     public function content(): Content
     {
         $s = $this->submission;
-        $creator = e($s->creator?->name ?? 'your page');
+        $creator = e($s->creator?->name ?? $s->user?->name ?? 'a contributor');
+        $forCreator = $s->creator ? " for {$creator}" : '';
         $title = e($s->title);
 
         [$greeting, $paragraphs, $ctaUrl, $ctaLabel] = match ($this->type) {
             'received' => [
                 'Hi '.e($s->user?->name).',',
                 [
-                    "Thanks for submitting <strong>{$title}</strong> for {$creator}. Free creator submissions are reviewed by our editors, usually within 3 business days.",
+                    "Thanks for submitting <strong>{$title}</strong>{$forCreator}. Free creator submissions are reviewed by our editors, usually within 3 business days.",
                     "We may edit it for length, clarity or style. You'll get an email when it's published, or a note from us if it isn't a fit.",
                 ],
                 route('dashboard.articles'),
@@ -62,7 +63,7 @@ class CreatorSubmissionMail extends Mailable
             'admin' => [
                 'New creator submission',
                 [
-                    "{$creator} submitted a free {$this->kind()}: <strong>{$title}</strong>.",
+                    ($s->creator ? $creator : "Contributor {$creator}")." submitted a free {$this->kind()}: <strong>{$title}</strong>.",
                 ],
                 route('admin.creator-submissions.index', ['open' => $s->reference]),
                 'Review it',
@@ -80,7 +81,9 @@ class CreatorSubmissionMail extends Mailable
             'published' => [
                 'Hi '.e($s->user?->name).',',
                 [
-                    "Great news: <strong>{$title}</strong> is now live on Topping Africa and linked to {$creator}'s page.",
+                    $s->creator
+                        ? "Great news: <strong>{$title}</strong> is now live on Topping Africa and linked to {$creator}'s page."
+                        : "Great news: <strong>{$title}</strong> is now live on Topping Africa under your byline.",
                     'Share it with your audience! Want more people to see it? We can pin it on our homepage, feature it, and share it on our social pages. See the <a href="'.e(template_url('promote')).'">promotion packages</a>.',
                 ],
                 $s->post ? route('blog.show', $s->post->slug) : route('dashboard.articles'),

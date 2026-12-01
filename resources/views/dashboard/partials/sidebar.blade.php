@@ -76,6 +76,15 @@
                     Sponsored articles
                 </a>
             </li>
+            <li>
+                <a href="{{ route('contributor.apply') }}"
+                   class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
+                          {{ request()->routeIs('contributor.*')
+                             ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
+                             : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white' }}">
+                    Contributor program
+                </a>
+            </li>
         </ul>
 
         {{-- ACCOUNT section (divider + items at the bottom, for everyone) --}}

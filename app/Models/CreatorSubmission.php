@@ -16,7 +16,9 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * A free article or press release submitted by a creator who owns a live
- * creator page. Editors review it; approving turns it into a draft post.
+ * creator page, or by an approved contributor (no creator page; published
+ * under their own byline). Editors review it; approving turns it into a
+ * draft post.
  */
 class CreatorSubmission extends Model implements HasMedia
 {
@@ -107,9 +109,36 @@ class CreatorSubmission extends Model implements HasMedia
             ->count();
     }
 
+    /**
+     * Free submissions per month for this user: creators with a live page get
+     * the creator allowance, approved contributors their own (per-contributor
+     * override or the site default). Someone who is both gets the larger.
+     */
+    public static function monthlyLimit(User $user): int
+    {
+        $creatorLimit = static::eligibleCreators($user)->isNotEmpty()
+            ? (int) config('creator-submissions.monthly_limit')
+            : 0;
+
+        $contributorLimit = $user->approvedContributorApplication()?->monthlyLimit() ?? 0;
+
+        return max($creatorLimit, $contributorLimit);
+    }
+
+    public static function canSubmit(User $user): bool
+    {
+        return static::monthlyLimit($user) > 0;
+    }
+
     public static function remainingThisMonth(User $user): int
     {
-        return max(0, (int) config('creator-submissions.monthly_limit') - static::usedThisMonth($user));
+        return max(0, static::monthlyLimit($user) - static::usedThisMonth($user));
+    }
+
+    /** Written under the contributor's own byline rather than for a creator page. */
+    public function isContributorPiece(): bool
+    {
+        return $this->creator_id === null;
     }
 
     public function getKindLabelAttribute(): string

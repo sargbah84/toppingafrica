@@ -118,7 +118,7 @@
                 <div>
                     <h5 class="text-primary text-xs font-bold uppercase tracking-wider mb-5">&nbsp;</h5>
                     <ul class="space-y-3">
-                        @foreach (config('landing-pages') as $landingSlug => $landing)
+                        @foreach (collect(config('landing-pages'))->reject(fn ($landing) => ($landing['in_footer'] ?? true) === false) as $landingSlug => $landing)
                             <li><a href="{{ route('landing.'.$landingSlug) }}" class="text-sm text-gray-400 hover:text-white transition-colors">{{ $landing['nav_label'] }}</a></li>
                         @endforeach
                     </ul>

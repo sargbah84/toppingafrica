@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Middleware\IsStaff;
 use App\Livewire\Admin\Blog\ContentCalendar;
 use App\Livewire\Admin\Blog\ContentLab;
+use App\Livewire\Admin\ContributorApplications;
 use App\Livewire\Admin\CreatorSubmissions;
 use App\Livewire\Admin\ManageCreators;
 use App\Livewire\Admin\ManagePromotions;
@@ -101,6 +102,7 @@ Route::prefix('admin')
         // Creators
         Route::get('creators', ManageCreators::class)->name('creators.index');
         Route::get('creator-submissions', CreatorSubmissions::class)->name('creator-submissions.index');
+        Route::get('contributors', ContributorApplications::class)->name('contributors.index');
 
         // Trends
         Route::get('trends', ManageTrends::class)->name('trends.index');

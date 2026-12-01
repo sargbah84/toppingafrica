@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Livewire\Admin\ContributorApplications;
+use App\Livewire\Admin\CreatorSubmissions;
+use App\Mail\ContributorApplicationMail;
+use App\Models\ContributorApplication;
+use App\Models\CreatorSubmission;
+use App\Models\Post;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class ContributorProgramTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Role::findOrCreate('creator', 'web');
+        Role::findOrCreate('regular', 'web');
+        config(['promotions.notify_email' => 'team@example.com']);
+    }
+
+    private function application(array $overrides = []): array
+    {
+        return $overrides + [
+            'bio' => str_repeat('I write about African tech startups and creators. ', 3),
+            'topics' => ['tech', 'creators'],
+            'writing_samples' => ['https://medium.com/@kofi/my-article', '', ''],
+            'country' => 'Ghana',
+            'pitch' => str_repeat('A profile of a Lagos startup building payments for creators across West Africa. ', 2),
+            'guidelines_accepted' => '1',
+        ];
+    }
+
+    private function approvedContributor(?int $limit = null): User
+    {
+        $user = User::factory()->create(['email' => 'kofi@example.com', 'name' => 'Kofi Mensah']);
+        ContributorApplication::create([
+            'user_id' => $user->id,
+            'status' => 'approved',
+            'bio' => 'Writer.',
+            'topics' => ['tech'],
+            'writing_samples' => ['https://example.com/a'],
+            'pitch' => 'Pitch.',
+            'monthly_limit' => $limit,
+        ]);
+
+        return $user;
+    }
+
+    private function article(array $overrides = []): array
+    {
+        return $overrides + [
+            'kind' => 'article',
+            'title' => 'How Lagos startups are paying creators',
+            'body' => "Creators across Lagos are getting paid faster.\n\n".trim(str_repeat('word ', 200)),
+            'links' => [['url' => 'https://example.com', 'label' => 'Source']],
+            'rights_confirmed' => '1',
+        ];
+    }
+
+    public function test_applicant_cannot_submit_articles_until_approved(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'kofi@example.com']);
+
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application())
+            ->assertRedirect(route('contributor.apply'));
+
+        $application = ContributorApplication::sole();
+        $this->assertSame('pending', $application->status);
+        $this->assertSame(['https://medium.com/@kofi/my-article'], $application->writing_samples);
+
+        Mail::assertSent(ContributorApplicationMail::class, fn ($m) => $m->type === 'received' && $m->hasTo('kofi@example.com'));
+        Mail::assertSent(ContributorApplicationMail::class, fn ($m) => $m->type === 'admin' && $m->hasTo('team@example.com'));
+
+        // Still pending: no submissions allowed, and no second application.
+        $this->actingAs($user)->post('/dashboard/articles', $this->article())->assertRedirect(route('creator-submissions.create'));
+        $this->assertSame(0, CreatorSubmission::count());
+
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+        $this->assertSame(1, ContributorApplication::count());
+    }
+
+    public function test_application_needs_a_writing_sample(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application(['writing_samples' => ['', '', '']]))
+            ->assertSessionHasErrors('writing_samples');
+
+        $this->assertSame(0, ContributorApplication::count());
+    }
+
+    public function test_admin_approval_unlocks_default_allowance_and_byline(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['name' => 'Kofi Mensah']);
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+        $application = ContributorApplication::sole();
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ContributorApplications::class)
+            ->call('open', $application->reference)
+            ->call('approve');
+
+        $this->assertSame('approved', $application->fresh()->status);
+        $this->assertNotNull($user->fresh()->bio, 'application bio seeds the author bio');
+        Mail::assertSent(ContributorApplicationMail::class, fn ($m) => $m->type === 'approved');
+
+        $this->assertSame(4, CreatorSubmission::monthlyLimit($user->fresh()));
+
+        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertSee('4 of 4 submissions left');
+        $this->actingAs($user)->post('/dashboard/articles', $this->article())->assertRedirect(route('dashboard.articles'));
+
+        $submission = CreatorSubmission::sole();
+        $this->assertNull($submission->creator_id);
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->call('approve');
+
+        $post = Post::sole();
+        $this->assertSame($user->id, $post->author_id, 'contributor gets the byline');
+        $this->assertTrue($post->is_contributed);
+        $this->assertSame(0, $post->creators()->count());
+    }
+
+    public function test_site_default_and_per_contributor_override(): void
+    {
+        Setting::set('contributor_monthly_limit', '6');
+        $default = $this->approvedContributor();
+        $this->assertSame(6, CreatorSubmission::monthlyLimit($default));
+
+        $custom = User::factory()->create();
+        ContributorApplication::create([
+            'user_id' => $custom->id, 'status' => 'approved', 'bio' => 'x', 'topics' => ['tech'],
+            'writing_samples' => ['https://example.com'], 'pitch' => 'x',
+        ]);
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ContributorApplications::class)
+            ->call('open', $custom->approvedContributorApplication()->reference)
+            ->set('monthlyLimit', '10')
+            ->call('saveLimit');
+
+        $this->assertSame(10, CreatorSubmission::monthlyLimit($custom));
+    }
+
+    public function test_contributor_is_capped_at_their_allowance(): void
+    {
+        Mail::fake();
+        $user = $this->approvedContributor(limit: 1);
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->article());
+        $this->actingAs($user)->post('/dashboard/articles', $this->article(['title' => 'Second']))
+            ->assertSessionHas('error');
+
+        $this->assertSame(1, CreatorSubmission::count());
+    }
+
+    public function test_revoked_contributor_loses_access_and_cannot_reapply(): void
+    {
+        $user = $this->approvedContributor();
+        $application = $user->approvedContributorApplication();
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ContributorApplications::class)
+            ->call('open', $application->reference)
+            ->call('revoke');
+
+        $this->assertFalse(CreatorSubmission::canSubmit($user));
+
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+        $this->assertSame(1, ContributorApplication::count());
+    }
+
+    public function test_declined_applicant_must_wait_before_reapplying(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ContributorApplications::class)
+            ->call('open', ContributorApplication::sole()->reference)
+            ->set('reviewNote', 'Please share more published samples.')
+            ->call('decline');
+
+        $this->actingAs($user)->get('/dashboard/contributor')->assertSee('You can apply again from');
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+        $this->assertSame(1, ContributorApplication::count());
+
+        $this->travel(31)->days();
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+        $this->assertSame(2, ContributorApplication::count());
+    }
+
+    public function test_contributors_landing_page_renders(): void
+    {
+        $this->get('/contributors')->assertOk()
+            ->assertSee('Become a Topping Africa contributor')
+            ->assertSee('up to 4 articles a month')
+            ->assertDontSee(':contributor_limit');
+    }
+}
