@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -49,11 +50,20 @@ class LandingPagesTest extends TestCase
 
     public function test_footer_shows_configured_social_icons_only(): void
     {
-        \App\Models\Setting::set('social_instagram', 'https://instagram.com/toppingafrica');
+        Setting::set('social_instagram', 'https://instagram.com/toppingafrica');
 
         $this->get('/write-for-us')
             ->assertSee('href="https://instagram.com/toppingafrica"', false)
             ->assertSee('aria-label="Instagram"', false)
             ->assertDontSee('aria-label="LinkedIn"', false);
+    }
+
+    public function test_footer_shows_tiktok_icon(): void
+    {
+        Setting::set('social_tiktok', 'https://tiktok.com/@toppingafrica');
+
+        $this->get('/write-for-us')
+            ->assertSee('href="https://tiktok.com/@toppingafrica"', false)
+            ->assertSee('aria-label="TikTok"', false);
     }
 }

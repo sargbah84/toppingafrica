@@ -25,6 +25,7 @@ final class SchemaService
             Setting::get('social_instagram'),
             Setting::get('social_youtube'),
             Setting::get('social_linkedin'),
+            Setting::get('social_tiktok'),
         ])->filter()->values()->toArray();
 
         return [

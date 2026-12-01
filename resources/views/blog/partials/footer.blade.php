@@ -35,6 +35,7 @@
                         'instagram' => 'Instagram',
                         'twitter' => 'X (Twitter)',
                         'youtube' => 'YouTube',
+                        'tiktok' => 'TikTok',
                         'linkedin' => 'LinkedIn',
                     ])->map(fn ($label, $platform) => ['label' => $label, 'url' => \App\Models\Setting::get('social_'.$platform)])
                         ->filter(fn ($social) => filled($social['url']));
