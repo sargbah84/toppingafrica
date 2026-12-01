@@ -208,6 +208,12 @@ class ContributorProgramTest extends TestCase
         $this->assertSame(2, ContributorApplication::count());
     }
 
+    public function test_guests_are_sent_to_sign_up_and_returned_to_the_form(): void
+    {
+        $this->get('/dashboard/contributor')->assertRedirect(route('register'));
+        $this->assertSame(route('contributor.apply'), session('url.intended'));
+    }
+
     public function test_contributors_landing_page_renders(): void
     {
         $this->get('/contributors')->assertOk()

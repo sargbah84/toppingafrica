@@ -80,8 +80,8 @@ Route::middleware('auth')->group(function () {
             ->name('creator-submissions.store');
     });
 
-    // Contributor program: apply here; an editor screens every application.
-    Route::get('/dashboard/contributor', [ContributorApplicationController::class, 'show'])->name('contributor.apply');
+    // Contributor program: an editor screens every application. (The GET
+    // route sits outside this group so guests are sent to sign-up, not login.)
     Route::post('/dashboard/contributor', [ContributorApplicationController::class, 'store'])
         ->middleware(['verified', 'throttle:6,1'])
         ->name('contributor.store');
@@ -99,6 +99,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/creator/profile/{creatorId}/update', [CreatorClaimController::class, 'updateAsOwner'])
         ->name('creators.claim.update-as-owner');
 });
+
+// Contributor application page. Most applicants are new, so guests go to
+// registration (which returns them here afterwards) instead of login.
+Route::get('/dashboard/contributor', [ContributorApplicationController::class, 'show'])->name('contributor.apply');
 
 // Legacy redirect: any creator with a bookmarked /creator/dashboard URL
 // (or an open tab from before the refactor) lands on the new /dashboard.
