@@ -104,6 +104,29 @@ class CreatorDuplicatesTest extends TestCase
         $this->assertNull(Creator::find($dup->id));
     }
 
+    public function test_merge_panel_defaults_to_the_record_that_has_a_photo_and_merges_with_choice(): void
+    {
+        $keep = $this->creator('Sheilah Gashumba', ['bio' => 'Kept bio']);
+        $dup = $this->creator('Sheilah Carol Gashumba', ['bio' => 'Other bio', 'profile_image_url' => 'https://img.test/dup.jpg']);
+        $keep->socialLinks()->create(['platform' => 'instagram', 'url' => 'https://instagram.com/sheilahgashumba']);
+        $dup->socialLinks()->create(['platform' => 'instagram', 'url' => 'https://instagram.com/sheilahgashumba']);
+        $this->finder();
+
+        Livewire::actingAs($this->staff())
+            ->test(CreatorDuplicates::class)
+            ->call('startMerge', $keep->id, $dup->id)
+            ->assertSet('photoFrom', 'other')   // kept record has no photo
+            ->assertSet('bioFrom', 'keep')
+            ->assertSee('and merge Sheilah Carol Gashumba')
+            ->call('confirmMerge')
+            ->assertSet('mergeKeepId', null);
+
+        $keep->refresh();
+        $this->assertNull(Creator::find($dup->id));
+        $this->assertSame('https://img.test/dup.jpg', $keep->profile_image_url);
+        $this->assertSame('Kept bio', $keep->bio);
+    }
+
     public function test_not_duplicates_is_remembered(): void
     {
         $a = $this->creator('Dimma Umeh');

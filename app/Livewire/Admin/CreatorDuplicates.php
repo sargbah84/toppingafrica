@@ -28,7 +28,51 @@ class CreatorDuplicates extends Component
 
     private const PER_PAGE = 10;
 
-    public function keep(int $keepId, int $mergeId, CreatorMerger $merger, CreatorDuplicateFinder $finder): void
+    // Merge options panel: open for one pair at a time.
+    public ?int $mergeKeepId = null;
+
+    public ?int $mergeOtherId = null;
+
+    public string $photoFrom = 'keep'; // keep | other
+
+    public string $bioFrom = 'keep';   // keep | other
+
+    public function startMerge(int $keepId, int $otherId): void
+    {
+        $keep = Creator::find($keepId);
+        $other = Creator::find($otherId);
+        if ($keep === null || $other === null) {
+            return;
+        }
+
+        $this->mergeKeepId = $keepId;
+        $this->mergeOtherId = $otherId;
+        // Default to whichever record actually has a photo / bio.
+        $this->photoFrom = ! self::hasPhoto($keep) && self::hasPhoto($other) ? 'other' : 'keep';
+        $this->bioFrom = blank($keep->bio) && filled($other->bio) ? 'other' : 'keep';
+    }
+
+    public function cancelMerge(): void
+    {
+        $this->reset(['mergeKeepId', 'mergeOtherId', 'photoFrom', 'bioFrom']);
+    }
+
+    public function confirmMerge(CreatorMerger $merger, CreatorDuplicateFinder $finder): void
+    {
+        if ($this->mergeKeepId === null || $this->mergeOtherId === null) {
+            return;
+        }
+
+        $this->keep($this->mergeKeepId, $this->mergeOtherId, $merger, $finder, $this->photoFrom === 'other', $this->bioFrom === 'other');
+        $this->cancelMerge();
+    }
+
+    public static function hasPhoto(Creator $creator): bool
+    {
+        return $creator->hasMedia('profile_image') || filled($creator->profile_image_url);
+    }
+
+    public function keep(int $keepId, int $mergeId, CreatorMerger $merger, CreatorDuplicateFinder $finder, bool $photoFromOther = false, bool $bioFromOther = false): void
     {
         $keep = Creator::find($keepId);
         $merge = Creator::find($mergeId);
@@ -41,7 +85,7 @@ class CreatorDuplicates extends Component
         }
 
         try {
-            $merger->merge($merge, $keep);
+            $merger->merge($merge, $keep, $photoFromOther, $bioFromOther);
         } catch (\InvalidArgumentException $e) {
             $this->dispatch('notify', type: 'error', message: $e->getMessage());
 
@@ -88,7 +132,7 @@ class CreatorDuplicates extends Component
         $creators = Creator::query()
             ->whereIn('id', $ids)
             ->with('socialLinks')
-            ->withCount(['posts', 'followers'])
+            ->withCount(['posts', 'followers', 'views'])
             ->get()
             ->keyBy('id');
 

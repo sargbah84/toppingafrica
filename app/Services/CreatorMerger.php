@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 final class CreatorMerger
 {
     /** Fields copied from the duplicate only when blank on the kept record. */
-    private const FILLABLE_IF_BLANK = ['bio', 'contact_email', 'follower_count', 'follower_platform', 'profile_image_url'];
+    private const FILLABLE_IF_BLANK = ['bio', 'contact_email', 'follower_count', 'follower_platform'];
 
     /**
      * What a merge would do, without changing anything.
@@ -35,6 +35,7 @@ final class CreatorMerger
             'posts' => $from->posts()->whereNotIn('posts.id', $into->posts()->pluck('posts.id'))->count(),
             'social_links' => $from->socialLinks()->whereNotIn('platform', $keptPlatforms)->count(),
             'followers' => $from->followers()->whereNotIn('users.id', $into->followers()->pluck('users.id'))->count(),
+            'views' => $from->views()->count(),
             'avatar' => ! $into->hasMedia('profile_image') && $from->hasMedia('profile_image'),
             'user_account' => $into->user_id === null && $from->user_id !== null,
         ];
@@ -43,13 +44,30 @@ final class CreatorMerger
     /**
      * @return array<string, int|string|bool> what was moved
      */
-    public function merge(Creator $from, Creator $into): array
+    public function merge(Creator $from, Creator $into, bool $photoFromDuplicate = false, bool $bioFromDuplicate = false): array
     {
         $summary = $this->preview($from, $into);
 
-        DB::transaction(function () use ($from, $into): void {
+        DB::transaction(function () use ($from, $into, $photoFromDuplicate, $bioFromDuplicate): void {
             $into->posts()->syncWithoutDetaching($from->posts()->pluck('posts.id')->all());
             $into->followers()->syncWithoutDetaching($from->followers()->pluck('users.id')->all());
+
+            // Page views are polymorphic (no FK), so they'd be orphaned on delete.
+            self::moveViews($from->id, $into->id);
+
+            if ($bioFromDuplicate && filled($from->bio)) {
+                $into->bio = $from->bio;
+            }
+            // Photo: an uploaded file (media) or a plain URL column. Read the
+            // raw column — the profile_image_url accessor returns the media URL.
+            $fromHasPhoto = $from->hasMedia('profile_image') || filled($from->getRawOriginal('profile_image_url'));
+            $intoHasPhoto = $into->hasMedia('profile_image') || filled($into->getRawOriginal('profile_image_url'));
+            if ($fromHasPhoto && ($photoFromDuplicate || ! $intoHasPhoto)) {
+                $into->clearMediaCollection('profile_image');
+                foreach (['profile_image_url', 'profile_image_attribution', 'profile_image_license'] as $field) {
+                    $into->{$field} = $from->getRawOriginal($field);
+                }
+            }
 
             $keptPlatforms = $into->socialLinks()->pluck('platform')->all();
             $from->socialLinks()->whereNotIn('platform', $keptPlatforms)->update(['creator_id' => $into->id]);
@@ -71,7 +89,7 @@ final class CreatorMerger
             }
             $into->save();
 
-            if (! $into->hasMedia('profile_image') && ($media = $from->getFirstMedia('profile_image'))) {
+            if ($fromHasPhoto && ($photoFromDuplicate || ! $intoHasPhoto) && ($media = $from->getFirstMedia('profile_image'))) {
                 $media->move($into, 'profile_image');
             }
 
@@ -81,6 +99,18 @@ final class CreatorMerger
         app(CreatorDuplicateFinder::class)->forget();
 
         return $summary;
+    }
+
+    /**
+     * Re-point page views from one creator ID to another. Public so views
+     * orphaned by merges made before this existed can be recovered.
+     */
+    public static function moveViews(int $fromId, int $intoId): int
+    {
+        return DB::table('views')
+            ->where('viewable_type', Creator::class)
+            ->where('viewable_id', $fromId)
+            ->update(['viewable_id' => $intoId]);
     }
 
     private function guard(Creator $from, Creator $into): void

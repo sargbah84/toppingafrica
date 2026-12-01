@@ -13,6 +13,8 @@ class MergeCreators extends Command
     protected $signature = 'creators:merge
         {duplicate : ID of the creator to fold in and delete}
         {keep : ID of the creator to keep}
+        {--photo-from-duplicate : Use the duplicate\'s photo instead of the kept record\'s}
+        {--bio-from-duplicate : Use the duplicate\'s bio instead of the kept record\'s}
         {--apply : Perform the merge. Without this flag it only shows what would move.}';
 
     protected $description = 'Merge a duplicate creator into another: moves posts, links, followers, avatar, then deletes the duplicate.';
@@ -31,7 +33,7 @@ class MergeCreators extends Command
         $this->info("Merge #{$from->id} \"{$from->name}\" ({$from->status}) -> keep #{$into->id} \"{$into->name}\" ({$into->status})");
 
         try {
-            $summary = $this->option('apply') ? $merger->merge($from, $into) : $merger->preview($from, $into);
+            $summary = $this->option('apply') ? $merger->merge($from, $into, (bool) $this->option('photo-from-duplicate'), (bool) $this->option('bio-from-duplicate')) : $merger->preview($from, $into);
         } catch (\InvalidArgumentException $e) {
             $this->error($e->getMessage());
 

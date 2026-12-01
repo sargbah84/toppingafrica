@@ -105,6 +105,46 @@ class CreatorAliasAndMergeTest extends TestCase
         $this->assertSame('Comedian from Port Harcourt.', $keep->bio);
     }
 
+    public function test_merge_moves_views(): void
+    {
+        $keep = $this->creator('Sheilah Gashumba');
+        $dup = $this->creator('Sheilah Carol Gashumba');
+        foreach ([$keep, $keep, $dup, $dup, $dup] as $i => $c) {
+            \DB::table('views')->insert([
+                'viewable_type' => Creator::class, 'viewable_id' => $c->id,
+                'ip_hash' => "h{$i}", 'viewed_at' => now(),
+            ]);
+        }
+
+        app(CreatorMerger::class)->merge($dup, $keep);
+
+        $this->assertSame(5, $keep->views()->count());
+    }
+
+    public function test_merge_can_take_photo_and_bio_from_the_duplicate(): void
+    {
+        $keep = $this->creator('Sheilah Gashumba', ['bio' => 'Kept bio', 'profile_image_url' => 'https://img.test/keep.jpg']);
+        $dup = $this->creator('Sheilah Carol Gashumba', ['bio' => 'Better bio', 'profile_image_url' => 'https://img.test/dup.jpg']);
+
+        app(CreatorMerger::class)->merge($dup, $keep, photoFromDuplicate: true, bioFromDuplicate: true);
+
+        $keep->refresh();
+        $this->assertSame('https://img.test/dup.jpg', $keep->profile_image_url);
+        $this->assertSame('Better bio', $keep->bio);
+    }
+
+    public function test_merge_keeps_own_photo_and_bio_by_default(): void
+    {
+        $keep = $this->creator('Sheilah Gashumba', ['bio' => 'Kept bio', 'profile_image_url' => 'https://img.test/keep.jpg']);
+        $dup = $this->creator('Sheilah Carol Gashumba', ['bio' => 'Other bio', 'profile_image_url' => 'https://img.test/dup.jpg']);
+
+        app(CreatorMerger::class)->merge($dup, $keep);
+
+        $keep->refresh();
+        $this->assertSame('https://img.test/keep.jpg', $keep->profile_image_url);
+        $this->assertSame('Kept bio', $keep->bio);
+    }
+
     public function test_merge_refuses_two_differently_claimed_creators(): void
     {
         $a = $this->creator('A Person', ['user_id' => User::factory()->create()->id]);

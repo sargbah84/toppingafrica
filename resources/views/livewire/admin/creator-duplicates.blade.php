@@ -39,6 +39,7 @@
                                     <div class="text-xs text-gray-500 dark:text-gray-400">
                                         {{ $c->posts_count }} {{ Str::plural('post', $c->posts_count) }} ·
                                         {{ $c->followers_count }} {{ Str::plural('follower', $c->followers_count) }} ·
+                                        {{ number_format($c->views_count) }} {{ Str::plural('view', $c->views_count) }} ·
                                         added {{ $c->created_at?->format('M j, Y') }}
                                     </div>
                                     @if($c->status === 'published')
@@ -70,8 +71,7 @@
                             @endif
 
                             <div class="mt-auto pt-3">
-                                <button type="button"
-                                        @click="window.tcModal.confirm(@js('Keep '.$c->name.' and merge '.$side['other']->name.' into it? '.$side['other']->name.'\'s profile page will be deleted.'), {variant:'warning', confirmText:'Merge'}).then(ok => ok && $wire.keep({{ $c->id }}, {{ $side['other']->id }}))"
+                                <button type="button" wire:click="startMerge({{ $c->id }}, {{ $side['other']->id }})"
                                         class="inline-flex items-center px-3 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-md hover:bg-indigo-700 transition">
                                     Keep this one
                                 </button>
@@ -79,6 +79,61 @@
                         </div>
                     @endforeach
                 </div>
+
+                @if($mergeKeepId !== null && in_array($mergeKeepId, [$pair['a'], $pair['b']], true) && in_array($mergeOtherId, [$pair['a'], $pair['b']], true))
+                    @php($keepC = $mergeKeepId === $pair['left']->id ? $pair['left'] : $pair['right'])
+                    @php($otherC = $mergeKeepId === $pair['left']->id ? $pair['right'] : $pair['left'])
+                    <div class="px-4 py-4 border-t border-gray-200 dark:border-gray-700 bg-indigo-50/60 dark:bg-indigo-900/10">
+                        <p class="text-sm font-medium text-gray-900 dark:text-white">
+                            Keep <span class="text-indigo-700 dark:text-indigo-300">{{ $keepC->name }} #{{ $keepC->id }}</span>
+                            and merge {{ $otherC->name }} #{{ $otherC->id }} into it
+                        </p>
+                        <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                            Moves over: {{ $otherC->posts_count }} {{ Str::plural('post', $otherC->posts_count) }},
+                            {{ number_format($otherC->views_count) }} {{ Str::plural('view', $otherC->views_count) }},
+                            {{ $otherC->followers_count }} {{ Str::plural('follower', $otherC->followers_count) }}
+                            and any social links {{ $keepC->name }} doesn't already have.
+                            /creators/{{ $otherC->slug }} will stop working.
+                        </p>
+
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                            <fieldset>
+                                <legend class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Photo</legend>
+                                @foreach(['keep' => $keepC, 'other' => $otherC] as $val => $who)
+                                    <label class="flex items-center gap-2 py-0.5 text-gray-700 dark:text-gray-300 {{ $this::hasPhoto($who) ? '' : 'opacity-50' }}">
+                                        <input type="radio" wire:model="photoFrom" value="{{ $val }}" @disabled(! $this::hasPhoto($who))
+                                               class="border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500">
+                                        @if($this::hasPhoto($who))
+                                            <img src="{{ $who->profile_image_url }}" alt="" class="w-7 h-7 rounded-full object-cover">
+                                        @endif
+                                        {{ $who->name }} #{{ $who->id }}{{ $this::hasPhoto($who) ? '' : ' (no photo)' }}
+                                    </label>
+                                @endforeach
+                            </fieldset>
+                            <fieldset>
+                                <legend class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Bio</legend>
+                                @foreach(['keep' => $keepC, 'other' => $otherC] as $val => $who)
+                                    <label class="flex items-start gap-2 py-0.5 text-gray-700 dark:text-gray-300 {{ filled($who->bio) ? '' : 'opacity-50' }}">
+                                        <input type="radio" wire:model="bioFrom" value="{{ $val }}" @disabled(blank($who->bio))
+                                               class="mt-0.5 border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500">
+                                        <span>{{ $who->name }} #{{ $who->id }}{{ filled($who->bio) ? '' : ' (no bio)' }}</span>
+                                    </label>
+                                @endforeach
+                            </fieldset>
+                        </div>
+
+                        <div class="mt-4 flex gap-2">
+                            <button type="button" wire:click="confirmMerge" wire:loading.attr="disabled"
+                                    class="inline-flex items-center px-3 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-md hover:bg-indigo-700 transition disabled:opacity-50">
+                                Merge
+                            </button>
+                            <button type="button" wire:click="cancelMerge"
+                                    class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs font-semibold rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                @endif
 
                 <div class="px-4 py-2 border-t border-gray-200 dark:border-gray-700 text-right">
                     <button wire:click="notDuplicates({{ $pair['a'] }}, {{ $pair['b'] }})"
