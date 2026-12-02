@@ -82,4 +82,14 @@ class DraftPostPreviewTest extends TestCase
             ->assertDontSee('Preview.')
             ->assertHeaderMissing('X-Robots-Tag');
     }
+
+    public function test_view_count_is_singular_for_one_view(): void
+    {
+        $post = Post::factory()->published()->create(['published_at' => now()->subMinute()]);
+        $post->views()->create(['ip_hash' => 'test', 'viewed_at' => now()->subHour()]);
+
+        $this->get(route('blog.show', $post->slug))
+            ->assertOk()
+            ->assertSee('<span>1 view</span>', false);
+    }
 }

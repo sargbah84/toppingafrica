@@ -546,7 +546,7 @@
                                                 @endif
                                                 @if ($post->status === 'published')
                                                     <span>·</span>
-                                                    <span>{{ number_format($post->views_count) }} views</span>
+                                                    <span>{{ number_format($post->views_count) }} {{ str('view')->plural($post->views_count) }}</span>
                                                 @endif
                                             </div>
                                         </div>

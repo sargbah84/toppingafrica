@@ -342,7 +342,7 @@
                                 <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                                     <div class="{{ $barColors[$device['type']] ?? 'bg-gray-500' }} h-2 rounded-full transition-all duration-500" style="width: {{ $device['percentage'] }}%"></div>
                                 </div>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ number_format($device['count']) }} views</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ number_format($device['count']) }} {{ str('view')->plural($device['count']) }}</p>
                             </div>
                         @empty
                             <p class="text-sm text-gray-500 dark:text-gray-400">No device data yet.</p>
@@ -1157,7 +1157,7 @@ GOOGLE_SEARCH_CONSOLE_SITE_URL=https://toppingafrica.com</pre>
                                         {{ $post->title }}
                                     </a>
                                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                        {{ number_format($post->views_count) }} views
+                                        {{ number_format($post->views_count) }} {{ str('view')->plural($post->views_count) }}
                                     </p>
                                 </div>
                             </div>

@@ -77,7 +77,7 @@
                                 <span>&middot;</span>
                                 <span>{{ $post->formatted_reading_time }}</span>
                                 <span>&middot;</span>
-                                <span>{{ number_format($post->views_count) }} views</span>
+                                <span>{{ number_format($post->views_count) }} {{ str('view')->plural($post->views_count) }}</span>
                             </div>
                         </div>
                     @endif
