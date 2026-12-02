@@ -313,6 +313,27 @@ class ContributorProgramTest extends TestCase
             ->assertDontSee(':contributor_limit');
     }
 
+    public function test_contributors_page_lists_approved_contributors_only(): void
+    {
+        $this->get('/contributors')->assertOk()->assertDontSee('Our contributors');
+
+        $approved = $this->approvedContributor();
+        $pending = User::factory()->create(['name' => 'Pending Person']);
+        ContributorApplication::create([
+            'user_id' => $pending->id, 'status' => 'pending', 'bio' => 'x', 'topics' => ['tech'],
+            'writing_samples' => ['https://example.com'], 'pitch' => 'x',
+        ]);
+
+        $this->get('/contributors')->assertOk()
+            ->assertSee('Our contributors')
+            ->assertSee('Kofi Mensah')
+            ->assertSee('href="'.route('contributors.show', 'kofi-mensah').'"', false)
+            ->assertSee('0 articles')
+            ->assertDontSee('Pending Person');
+
+        $this->assertSame('kofi-mensah', $approved->fresh()->username);
+    }
+
     /** A valid 1x1 PNG. */
     private static function pngBytes(): string
     {

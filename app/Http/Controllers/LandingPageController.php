@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\ContributorApplication;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -36,7 +38,27 @@ final class LandingPageController extends Controller
             ])
             ->values();
 
-        return view('landing.show', compact('page', 'slug', 'related'));
+        $contributors = $slug === 'contributors' ? $this->contributors() : collect();
+
+        return view('landing.show', compact('page', 'slug', 'related', 'contributors'));
+    }
+
+    /**
+     * Approved contributors for the "Our contributors" list, most published first.
+     */
+    private function contributors(): Collection
+    {
+        return User::query()
+            ->where('is_staff', false)
+            ->where('is_super_admin', false)
+            ->whereHas('contributorApplications', fn ($q) => $q->where('status', 'approved'))
+            ->with(['media', 'contributorApplications' => fn ($q) => $q->where('status', 'approved')->latest('id')])
+            ->withCount(['posts as published_posts_count' => fn ($q) => $q->published()])
+            ->orderByDesc('published_posts_count')
+            ->orderBy('name')
+            ->limit(24)
+            ->get()
+            ->each(fn (User $user) => $user->ensureUsername());
     }
 
     /**

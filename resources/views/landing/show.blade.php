@@ -51,6 +51,28 @@
         </div>
     </section>
 
+    {{-- Our contributors (contributors page only) --}}
+    @if ($contributors->isNotEmpty())
+        <section class="max-w-container mx-auto px-4 pb-14">
+            <h2 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-8">Our contributors</h2>
+            <div class="grid gap-5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+                @foreach ($contributors as $contributor)
+                    <a href="{{ route('contributors.show', $contributor->username) }}" class="group block text-center rounded-lg border border-gray-200 dark:border-gray-800 p-5 hover:border-primary transition-colors">
+                        <img src="{{ $contributor->avatar_url }}" alt="{{ $contributor->name }}" loading="lazy"
+                             class="w-20 h-20 mx-auto rounded-full object-cover bg-gray-100 dark:bg-gray-800">
+                        <p class="mt-3 font-bold text-gray-900 dark:text-white group-hover:text-primary transition-colors">{{ $contributor->name }}</p>
+                        @if ($contributor->contributorApplications->first()?->country)
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $contributor->contributorApplications->first()->country }}</p>
+                        @endif
+                        <p class="mt-1 text-xs uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                            {{ number_format($contributor->published_posts_count) }} {{ \Illuminate\Support\Str::plural('article', $contributor->published_posts_count) }}
+                        </p>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     {{-- Steps --}}
     <section class="bg-gray-50 dark:bg-gray-900 border-y border-gray-200 dark:border-gray-800">
         <div class="max-w-container mx-auto px-4 py-14">
