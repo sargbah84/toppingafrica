@@ -7,7 +7,6 @@ namespace App\Http\Controllers;
 use App\Http\Concerns\VerifiesTurnstile;
 use App\Mail\ContributorApplicationMail;
 use App\Models\ContributorApplication;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -36,7 +35,7 @@ class ContributorApplicationController extends Controller
         return view('contributor.apply', [
             'user' => $user,
             'application' => $user->latestContributorApplication(),
-            'canApply' => $this->canApply($user),
+            'canApply' => $user->canApplyAsContributor(),
             'topics' => config('contributors.topics'),
             'maxSamples' => (int) config('contributors.max_writing_samples'),
             'defaultLimit' => ContributorApplication::defaultMonthlyLimit(),
@@ -47,7 +46,7 @@ class ContributorApplicationController extends Controller
     {
         $user = $request->user();
 
-        if (! $this->canApply($user)) {
+        if (! $user->canApplyAsContributor()) {
             return redirect()->route('contributor.apply');
         }
 
@@ -109,17 +108,5 @@ class ContributorApplicationController extends Controller
 
         return redirect()->route('contributor.apply')
             ->with('success', "Thanks! Your application ({$application->reference}) is with our editors. We'll email you once it has been reviewed.");
-    }
-
-    /** No open or approved application, not revoked, and past any re-apply wait. */
-    private function canApply(User $user): bool
-    {
-        $latest = $user->latestContributorApplication();
-
-        return match ($latest?->status) {
-            null => true,
-            'declined' => $latest->canReapplyAt()->isPast(),
-            default => false,
-        };
     }
 }

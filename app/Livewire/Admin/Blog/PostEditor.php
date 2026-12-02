@@ -9,6 +9,7 @@ use App\Models\Creator;
 use App\Models\Post;
 use App\Models\Reaction;
 use App\Models\Tag;
+use App\Models\User;
 use App\Services\Blog\CreatorContextService;
 use App\Services\Blog\SeoMetaGenerator;
 use Illuminate\Support\Collection;
@@ -745,6 +746,13 @@ class PostEditor extends Component
     {
         unset($this->type_data['options'][$index]);
         $this->type_data['options'] = array_values($this->type_data['options']);
+    }
+
+    /** Who the post is published under (new posts go out under the current editor). */
+    #[Computed]
+    public function bylineAuthor(): ?User
+    {
+        return $this->postId ? Post::with('author')->find($this->postId)?->author : auth()->user();
     }
 
     protected function calculateReadingTime(): int

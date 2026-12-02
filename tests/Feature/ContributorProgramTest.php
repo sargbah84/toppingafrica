@@ -138,6 +138,56 @@ class ContributorProgramTest extends TestCase
         $this->assertSame($user->id, $post->author_id, 'contributor gets the byline');
         $this->assertTrue($post->is_contributed);
         $this->assertSame(0, $post->creators()->count());
+        $this->assertGreaterThan(0, $post->reading_time, 'no "0 min read" on the draft');
+    }
+
+    public function test_approving_opens_the_editor_showing_the_contributor_byline(): void
+    {
+        Mail::fake();
+        $user = $this->approvedContributor();
+        $this->actingAs($user)->post('/dashboard/articles', $this->article());
+        $staff = User::factory()->create(['is_staff' => true]);
+
+        $component = Livewire::actingAs($staff)
+            ->test(CreatorSubmissions::class)
+            ->call('open', CreatorSubmission::sole()->reference)
+            ->call('approve');
+
+        $editUrl = route('admin.blog.posts.edit', Post::sole()->id);
+        $component->assertRedirect($editUrl);
+
+        $this->actingAs($staff)->get($editUrl)->assertOk()
+            ->assertSee('Byline:')
+            ->assertSee('Kofi Mensah')
+            ->assertSee('href="'.$user->contributorProfileUrl().'"', false);
+    }
+
+    public function test_apply_link_only_shows_to_writers_who_can_apply(): void
+    {
+        $fresh = User::factory()->create();
+        $this->actingAs($fresh)->get('/dashboard/articles/new')->assertSee('Apply to be a contributor');
+
+        $revoked = User::factory()->create();
+        ContributorApplication::create([
+            'user_id' => $revoked->id, 'status' => 'revoked', 'bio' => 'x', 'topics' => ['tech'],
+            'writing_samples' => ['https://example.com'], 'pitch' => 'x',
+        ]);
+        $this->actingAs($revoked)->get('/dashboard/articles/new')->assertDontSee('Apply to be a contributor')->assertDontSee('application status');
+        $this->actingAs($revoked)->get('/dashboard/articles')->assertDontSee('Apply to be a contributor');
+
+        $declined = User::factory()->create();
+        ContributorApplication::create([
+            'user_id' => $declined->id, 'status' => 'declined', 'bio' => 'x', 'topics' => ['tech'],
+            'writing_samples' => ['https://example.com'], 'pitch' => 'x', 'reviewed_at' => now(),
+        ]);
+        $this->actingAs($declined)->get('/dashboard/articles/new')
+            ->assertDontSee('Apply to be a contributor')
+            ->assertSee('Contributor application status');
+    }
+
+    public function test_posts_without_a_stored_reading_time_never_show_zero(): void
+    {
+        $this->assertSame('1 min read', (new Post(['reading_time' => 0]))->formatted_reading_time);
     }
 
     public function test_site_default_and_per_contributor_override(): void

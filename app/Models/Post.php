@@ -261,7 +261,8 @@ class Post extends Model implements HasMedia
 
     public function getFormattedReadingTimeAttribute(): string
     {
-        return ($this->reading_time ?? 1).' min read';
+        // Column defaults to 0 for posts created outside the editor; never show "0 min read".
+        return max(1, (int) $this->reading_time).' min read';
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Mail\CreatorSubmissionMail;
 use App\Models\Category;
 use App\Models\CreatorSubmission;
 use App\Models\Post;
+use App\Services\Blog\ReadingTimeCalculator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -78,6 +79,7 @@ class CreatorSubmissions extends Component
                 'author_id' => $submission->isContributorPiece() ? $submission->user_id : auth()->id(),
                 'title' => $submission->title,
                 'content' => $submission->bodyHtml(),
+                'reading_time' => app(ReadingTimeCalculator::class)->calculate($submission->bodyHtml()),
                 'post_type' => 'article',
                 'status' => 'draft',
                 'is_contributed' => true,

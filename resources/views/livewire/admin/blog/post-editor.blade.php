@@ -388,6 +388,22 @@
                         @endphp
                         <span class="font-medium {{ $statusColors[$status] ?? 'text-gray-600 dark:text-gray-400' }}">{{ ucfirst($status) }}</span>
                     </div>
+                    @if ($byline = $this->bylineAuthor)
+                        <div class="flex items-start justify-between gap-3 text-sm">
+                            <span class="text-gray-500 dark:text-gray-400">Byline:</span>
+                            <span class="text-right">
+                                @if ($profileUrl = $byline->contributorProfileUrl())
+                                    <a href="{{ $profileUrl }}" target="_blank" class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">{{ $byline->name }}</a>
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">Contributor</span>
+                                @elseif ($byline->display_name === 'Staff')
+                                    <span class="font-medium text-gray-900 dark:text-white">Staff</span>
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $byline->name }}</span>
+                                @else
+                                    <span class="font-medium text-gray-900 dark:text-white">{{ $byline->name }}</span>
+                                @endif
+                            </span>
+                        </div>
+                    @endif
                     <div>
                         <label class="flex items-center gap-2">
                             <input type="checkbox" wire:model="is_featured" class="rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500 dark:bg-gray-700" />

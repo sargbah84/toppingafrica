@@ -18,7 +18,7 @@
             </p>
             <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
                 <a href="{{ route('creators.submit') }}" class="text-sm font-semibold text-primary hover:underline">Set up your creator page →</a>
-                <a href="{{ route('contributor.apply') }}" class="text-sm font-semibold text-primary hover:underline">Apply to be a contributor →</a>
+                @include('contributor.partials.apply-link')
             </div>
             <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
                 Need it published now? <a href="{{ route('sponsored.create') }}" class="text-primary hover:underline">Submit a sponsored article</a> instead.

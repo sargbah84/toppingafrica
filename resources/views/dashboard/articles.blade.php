@@ -46,9 +46,7 @@
                         <a href="{{ route('creators.submit') }}" class="text-sm font-semibold text-primary hover:underline">
                             Set up your creator page →
                         </a>
-                        <a href="{{ route('contributor.apply') }}" class="text-sm font-semibold text-primary hover:underline">
-                            {{ $contributorApplication ? 'Contributor application status →' : 'Apply to be a contributor →' }}
-                        </a>
+                        @include('contributor.partials.apply-link')
                     </div>
                 </div>
             @elseif($submissions->isEmpty())

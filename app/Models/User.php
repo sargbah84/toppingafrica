@@ -149,6 +149,22 @@ class User extends Authenticatable implements HasMedia, MustVerifyEmail
         return $username;
     }
 
+    /**
+     * Whether the contributor application form is open to this user: never
+     * applied, or declined and past the re-apply wait. Pending, approved and
+     * revoked applicants cannot apply.
+     */
+    public function canApplyAsContributor(): bool
+    {
+        $latest = $this->latestContributorApplication();
+
+        return match ($latest?->status) {
+            null => true,
+            'declined' => $latest->canReapplyAt()->isPast(),
+            default => false,
+        };
+    }
+
     /** The approved application that makes this user a contributor, if any. */
     public function approvedContributorApplication(): ?ContributorApplication
     {
