@@ -250,7 +250,7 @@ class BlogController extends Controller
         return $query->take($slots)->get();
     }
 
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug): View|Response
     {
         // Check for a published page first (or draft with preview token)
         $page = Page::where('slug', $slug)->first();
@@ -283,11 +283,16 @@ class BlogController extends Controller
             ->withCount('views')
             ->firstOrFail();
 
-        if (! $post->isPublished() && ! $request->hasValidSignature()) {
+        // Unpublished posts open as a preview for their author and the team
+        // (or via a signed link); everyone else gets a 404.
+        $isPreview = ! $post->isPublished();
+        if ($isPreview && ! $request->hasValidSignature() && ! $post->canBePreviewedBy($request->user())) {
             abort(404);
         }
 
-        app(PostViewTracker::class)->track($post, $request);
+        if (! $isPreview) {
+            app(PostViewTracker::class)->track($post, $request);
+        }
 
         $relatedPosts = Post::published()
             ->where('id', '!=', $post->id)
@@ -320,7 +325,16 @@ class BlogController extends Controller
             ->take(5)
             ->get();
 
-        return view('blog.show', compact('post', 'relatedPosts', 'categories', 'popularPosts', 'topCreators'));
+        $view = view('blog.show', compact('post', 'relatedPosts', 'categories', 'popularPosts', 'topCreators', 'isPreview'));
+
+        if (! $isPreview) {
+            return $view;
+        }
+
+        // Keep previews out of search engines and shared caches.
+        return response($view)
+            ->header('X-Robots-Tag', 'noindex, nofollow')
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function category(string $slug): View

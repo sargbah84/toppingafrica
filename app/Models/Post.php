@@ -226,6 +226,22 @@ class Post extends Model implements HasMedia
         return $this->status === 'published' && $this->published_at?->isPast();
     }
 
+    /**
+     * Who may open an unpublished post on the site as a preview: its author,
+     * staff / super admins, and anyone who can manage posts.
+     */
+    public function canBePreviewedBy(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return (int) $this->author_id === (int) $user->id
+            || $user->is_staff
+            || $user->is_super_admin
+            || $user->can('manage posts');
+    }
+
     public function isDraft(): bool
     {
         return $this->status === 'draft';

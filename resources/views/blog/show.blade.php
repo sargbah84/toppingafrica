@@ -23,6 +23,15 @@
         ]" />
     @endpush
 
+    @if($isPreview ?? false)
+        <div class="max-w-container mx-auto px-4 pt-6">
+            <div class="max-w-3xl mx-auto rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/30 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+                <strong>Preview.</strong>
+                This article isn't published yet ({{ $post->status === 'published' ? 'scheduled for '.$post->published_at?->format('j M Y, H:i') : $post->status }}). Only its author and the Topping Africa team can see it.
+            </div>
+        </div>
+    @endif
+
     <article class="max-w-container mx-auto px-4">
 
         {{-- Entry Header --}}
