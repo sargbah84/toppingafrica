@@ -190,6 +190,19 @@ class ContributorProgramTest extends TestCase
         $this->assertSame('1 min read', (new Post(['reading_time' => 0]))->formatted_reading_time);
     }
 
+    public function test_contributors_cannot_submit_press_releases_under_their_own_byline(): void
+    {
+        Mail::fake();
+        $user = $this->approvedContributor();
+
+        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertDontSee('value="press_release"', false);
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->article(['kind' => 'press_release']))
+            ->assertSessionHasErrors(['kind' => 'Contributors can submit articles only. Press releases are for creator pages.']);
+
+        $this->assertSame(0, CreatorSubmission::count());
+    }
+
     public function test_site_default_and_per_contributor_override(): void
     {
         Setting::set('contributor_monthly_limit', '6');

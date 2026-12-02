@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Concerns\VerifiesTurnstile;
 use App\Mail\CreatorSubmissionMail;
 use App\Models\CreatorSubmission;
+use App\Support\SubmissionHtml;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -78,12 +79,21 @@ class CreatorSubmissionController extends Controller
         $minWords = (int) config('creator-submissions.min_words');
         $maxWords = (int) config('creator-submissions.max_words');
 
+        // Sanitize the rich-editor HTML up front so word counts, the link check
+        // and the stored body all see the same thing (and old() is safe to re-show).
+        $request->merge(['body' => SubmissionHtml::fromInput((string) $request->input('body', ''))]);
+
         $data = $request->validate([
             // Contributors may leave it empty to publish under their own byline.
             'creator_id' => [$isContributor ? 'nullable' : 'required', 'integer', Rule::in($creators->pluck('id')->all())],
-            'kind' => ['required', 'string', Rule::in(array_keys(config('creator-submissions.kinds')))],
+            'kind' => ['required', 'string', Rule::in(array_keys(config('creator-submissions.kinds'))), function (string $attribute, mixed $value, \Closure $fail) use ($request) {
+                // Press releases announce a creator's own work, so they need a creator page.
+                if ($value !== 'article' && blank($request->input('creator_id'))) {
+                    $fail('Contributors can submit articles only. Press releases are for creator pages.');
+                }
+            }],
             'title' => ['required', 'string', 'max:200'],
-            'body' => ['required', 'string', 'max:30000', function (string $attribute, mixed $value, \Closure $fail) use ($minWords, $maxWords) {
+            'body' => ['required', 'string', 'max:60000', function (string $attribute, mixed $value, \Closure $fail) use ($minWords, $maxWords) {
                 $words = CreatorSubmission::wordCount((string) $value);
 
                 if ($words < $minWords) {
@@ -93,7 +103,7 @@ class CreatorSubmissionController extends Controller
                 }
             }, function (string $attribute, mixed $value, \Closure $fail) {
                 // Links belong in the Links fields (max 2, ugc/nofollow), not the text.
-                if (preg_match(self::URL_PATTERN, plain_text((string) $value))) {
+                if (preg_match(self::URL_PATTERN, SubmissionHtml::text((string) $value))) {
                     $fail('Please remove web addresses from the text and add them in the Links fields instead.');
                 }
             }],
@@ -133,7 +143,7 @@ class CreatorSubmissionController extends Controller
             'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
             'kind' => $data['kind'],
             'title' => plain_text($data['title']),
-            'body' => plain_text($data['body']),
+            'body' => $data['body'],
             'links' => $links,
             'notes' => filled($data['notes'] ?? null) ? plain_text($data['notes']) : null,
             'status' => 'pending',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Mail\CreatorSubmissionMail;
+use App\Support\SubmissionHtml;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
@@ -170,10 +171,10 @@ class CreatorSubmission extends Model implements HasMedia
     /** The submitted text as post HTML, with the creator's links in a closing paragraph. */
     public function bodyHtml(): string
     {
-        $html = collect(preg_split('/\R{2,}/', trim($this->body)))
-            ->filter(fn (string $paragraph) => trim($paragraph) !== '')
-            ->map(fn (string $paragraph) => '<p>'.nl2br(e(trim($paragraph))).'</p>')
-            ->implode('');
+        // New submissions are sanitized HTML from the rich editor; older ones are plain text.
+        $html = SubmissionHtml::isHtml($this->body)
+            ? SubmissionHtml::clean($this->body)
+            : SubmissionHtml::fromPlainText($this->body);
 
         $links = collect($this->links ?? [])
             ->filter(fn ($link) => filled($link['url'] ?? null))
@@ -205,6 +206,6 @@ class CreatorSubmission extends Model implements HasMedia
 
     public static function wordCount(string $text): int
     {
-        return count(preg_split('/\s+/u', trim(strip_tags($text)), -1, PREG_SPLIT_NO_EMPTY));
+        return count(preg_split('/\s+/u', SubmissionHtml::text($text), -1, PREG_SPLIT_NO_EMPTY));
     }
 }

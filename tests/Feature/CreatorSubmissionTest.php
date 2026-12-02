@@ -143,10 +143,50 @@ class CreatorSubmissionTest extends TestCase
 
         $submission = CreatorSubmission::sole();
         $this->assertSame('New EP', $submission->title);
-        $this->assertStringStartsWith('Intro.', $submission->body);
+        $this->assertStringStartsWith('<p>Intro.</p>', $submission->body);
         $this->assertStringNotContainsString('alert', $submission->body);
         $this->assertStringNotContainsString('p{}', $submission->body);
         $this->assertSame('Hi', $submission->notes);
+    }
+
+    public function test_rich_text_is_kept_but_sanitized(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+        $words = trim(str_repeat('word ', 200));
+
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator, [
+            'body' => '<h2 style="color:red">The EP</h2><p onclick="steal()">It is <b>bold</b> and <i>fresh</i>.</p>'
+                .'<ul><li>Track one</li></ul><blockquote>A quote</blockquote><p><a href="https://x.test">x</a>'
+                ."<img src=x onerror=alert(1)><script>alert(2)</script>{$words}</p>",
+        ]))->assertSessionHasNoErrors();
+
+        $body = CreatorSubmission::sole()->body;
+        $this->assertSame(
+            "<h2>The EP</h2><p>It is <strong>bold</strong> and <em>fresh</em>.</p><ul><li>Track one</li></ul><blockquote>A quote</blockquote><p>x{$words}</p>",
+            $body
+        );
+    }
+
+    public function test_word_count_does_not_merge_words_across_tags(): void
+    {
+        $this->assertSame(4, CreatorSubmission::wordCount('<p>One two</p><p>three&nbsp;four</p>'));
+    }
+
+    public function test_web_addresses_split_across_tags_are_still_caught(): void
+    {
+        [$user, $creator] = $this->creatorUser();
+
+        $this->actingAs($user)
+            ->post('/dashboard/articles', $this->payload($creator, ['body' => '<p>Go to <strong>www.spam.example</strong></p><p>'.trim(str_repeat('word ', 200)).'</p>']))
+            ->assertSessionHasErrors('body');
+    }
+
+    public function test_older_plain_text_bodies_still_render_as_paragraphs(): void
+    {
+        $submission = new CreatorSubmission(['body' => "First <para>.\n\nSecond", 'links' => []]);
+
+        $this->assertSame('<p>First &lt;para&gt;.</p><p>Second</p>', $submission->bodyHtml());
     }
 
     public function test_errors_use_readable_field_names(): void

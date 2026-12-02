@@ -139,7 +139,8 @@
                             Their text
                             <span class="font-normal text-xs text-gray-500 dark:text-gray-400">· {{ number_format(\App\Models\CreatorSubmission::wordCount($selected->body)) }} words</span>
                         </h3>
-                        <p class="whitespace-pre-line text-gray-700 dark:text-gray-300 rounded-md bg-gray-50 dark:bg-gray-900/50 p-3 max-h-96 overflow-y-auto">{{ $selected->body }}</p>
+                        {{-- bodyHtml() is sanitized (allowlisted tags, no attributes) / escaped for older plain-text bodies. --}}
+                        <div class="prose prose-sm dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 rounded-md bg-gray-50 dark:bg-gray-900/50 p-3 max-h-96 overflow-y-auto">{!! $selected->bodyHtml() !!}</div>
                     </div>
 
                     @if(filled($selected->notes))
