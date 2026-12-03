@@ -34,6 +34,14 @@
                                 <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 24px;">
                                     Click the button below to claim your profile and make it yours.
                                 </p>
+                            @elseif($isFeatured)
+                                <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 16px;">
+                                    We've published a profile of <strong>{{ $creator->name }}</strong> on <strong>Topping Africa</strong>, our directory of top African creators. You can <a href="{{ route('creators.show', $creator->slug) }}" style="color: #111827;">see it here</a>.
+                                </p>
+
+                                <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 24px;">
+                                    If this is you, or you manage this creator, claim the profile for free to update the bio, upload a photo, manage social links and see page views.
+                                </p>
                             @else
                                 <p style="color: #4b5563; font-size: 16px; line-height: 1.6; margin: 0 0 16px;">
                                     You've requested to claim <strong>{{ $creator->name }}</strong> on Topping Africa.
@@ -56,7 +64,11 @@
                             </table>
 
                             <p style="color: #9ca3af; font-size: 14px; line-height: 1.5; margin: 0 0 8px;">
-                                This link expires in 48 hours. If you didn't request this, you can safely ignore this email.
+                                @if($isFeatured)
+                                    This link expires in 48 hours. After that, you can request a new one from the profile page. We sent this because your address is listed as the contact for this creator. If that's wrong, you can safely ignore this email.
+                                @else
+                                    This link expires in 48 hours. If you didn't request this, you can safely ignore this email.
+                                @endif
                             </p>
 
                             <p style="color: #9ca3af; font-size: 14px; line-height: 1.5; margin: 0;">

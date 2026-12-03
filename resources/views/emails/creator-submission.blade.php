@@ -37,7 +37,7 @@
                             @endif
 
                             <p style="color: #9ca3af; font-size: 14px; line-height: 1.5; margin: 0;">
-                                Questions? Just reply to this email and quote reference {{ $reference }}.
+                                Questions? Just reply to this email{{ $reference ? " and quote reference {$reference}" : '' }}.
                             </p>
                         </td>
                     </tr>

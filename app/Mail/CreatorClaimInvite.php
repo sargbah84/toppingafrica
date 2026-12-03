@@ -16,14 +16,24 @@ class CreatorClaimInvite extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /**
+     * True when staff approved the profile and the recipient never asked for
+     * this email. Declared with a default (not promoted) so invites already
+     * queued at deploy time still unserialize.
+     */
+    public bool $isFeatured = false;
+
     public function __construct(
         public Creator $creator,
         public bool $isReferral = false,
-    ) {}
+        bool $isFeatured = false,
+    ) {
+        $this->isFeatured = $isFeatured;
+    }
 
     public function envelope(): Envelope
     {
-        $subject = $this->isReferral
+        $subject = $this->isReferral || $this->isFeatured
             ? "You've been featured on Topping Africa — claim your profile"
             : 'Claim your Topping Africa Creator Profile';
 
@@ -38,7 +48,7 @@ class CreatorClaimInvite extends Mailable
         // so the view falls back to "Hi there," rather than the misleading
         // "Hi {creator name}" the old template used.
         $recipientName = null;
-        if ($this->creator->claimed_by_email) {
+        if (! $this->isFeatured && $this->creator->claimed_by_email) {
             $recipientName = User::where('email', $this->creator->claimed_by_email)->value('name');
         }
 
@@ -49,6 +59,7 @@ class CreatorClaimInvite extends Mailable
                 'claimUrl' => url('/creators/claim/' . $this->creator->claim_token),
                 'recipientName' => $recipientName,
                 'isReferral' => $this->isReferral,
+                'isFeatured' => $this->isFeatured,
             ],
         );
     }

@@ -7,6 +7,7 @@ namespace App\Livewire\Admin;
 use App\Jobs\DiscoverCreatorsJob;
 use App\Jobs\RepullCreatorJob;
 use App\Mail\CreatorClaimInvite;
+use App\Mail\CreatorProfileLive;
 use App\Models\Creator;
 use App\Models\CreatorCandidate;
 use App\Services\CreatorDuplicateFinder;
@@ -658,13 +659,13 @@ class ManageCreators extends Component
     public function approve(int $id): void
     {
         $creator = Creator::findOrFail($id);
-        $creator->update(['status' => 'published']);
 
-        if ($creator->user_id) {
-            $creator->user->syncRoles(['creator']);
-        } else {
-            $this->sendClaimInviteIfNeeded($creator);
+        // A double-click or stale tab must not email the creator twice.
+        if ($creator->status !== 'pending') {
+            return;
         }
+
+        $this->publishCreator($creator);
 
         session()->flash('success', "{$creator->name} has been published.");
     }
@@ -727,13 +728,7 @@ class ManageCreators extends Component
         $creators = Creator::whereIn('id', $this->selected)->where('status', 'pending')->get();
 
         foreach ($creators as $creator) {
-            $creator->update(['status' => 'published']);
-
-            if ($creator->user_id) {
-                $creator->user->syncRoles(['creator']);
-            } else {
-                $this->sendClaimInviteIfNeeded($creator);
-            }
+            $this->publishCreator($creator);
         }
 
         $this->selected = [];
@@ -1399,6 +1394,22 @@ class ManageCreators extends Component
         ])->title('Manage Creators');
     }
 
+    /**
+     * Publish a pending profile and email whoever is behind it: the owner of
+     * a user-submitted profile, otherwise the listed contact address.
+     */
+    private function publishCreator(Creator $creator): void
+    {
+        $creator->update(['status' => 'published']);
+
+        if ($creator->user) {
+            $creator->user->syncRoles(['creator']);
+            Mail::to($creator->user->email)->queue(new CreatorProfileLive($creator));
+        } else {
+            $this->sendClaimInviteIfNeeded($creator);
+        }
+    }
+
     private function sendClaimInviteIfNeeded(Creator $creator): void
     {
         if (! $creator->contact_email) {
@@ -1421,7 +1432,7 @@ class ManageCreators extends Component
             'claim_token_expires_at' => now()->addHours(48),
         ]);
 
-        Mail::to($creator->contact_email)->queue(new CreatorClaimInvite($creator->fresh()));
+        Mail::to($creator->contact_email)->queue(new CreatorClaimInvite($creator->fresh(), isFeatured: true));
     }
 
 }
