@@ -47,6 +47,9 @@
                                         &middot; Submitted {{ $submission->created_at->format('M j, Y') }}
                                     </p>
                                     <p class="mt-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">{{ $submission->buyer_status }}</p>
+                                    @if(in_array($submission->status, ['changes_requested', 'declined'], true) && filled($submission->review_note))
+                                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400 whitespace-pre-line">Editor's note: {{ $submission->review_note }}</p>
+                                    @endif
                                     @if($submission->awaitingPayment() && ! $canPayOnline)
                                         <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                                             We've emailed your invoice with payment details.
@@ -58,6 +61,12 @@
                                 </div>
 
                                 <div class="flex flex-col gap-2 flex-shrink-0">
+                                    @if($submission->awaitingChanges())
+                                        <a href="{{ route('sponsored.edit', $submission) }}"
+                                           class="inline-flex items-center justify-center px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition-colors">
+                                            Edit and resubmit
+                                        </a>
+                                    @endif
                                     @if($submission->awaitingPayment() && $canPayOnline)
                                         <a href="{{ $submission->checkoutUrl() }}"
                                            class="inline-flex items-center justify-center px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition-colors">

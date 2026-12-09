@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\RunsAiReview;
 use App\Mail\PromotionApproved;
 use App\Mail\PromotionLive;
+use App\Mail\SponsoredArticleReviewMail;
 use App\Models\Post;
 use App\Models\PromotionRequest;
+use App\Services\Blog\SubmissionReviewService;
 use App\Services\Promotions\PromotionCheckout;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -21,6 +24,7 @@ use Livewire\WithPagination;
 #[Layout('components.layouts.admin')]
 class ManagePromotions extends Component
 {
+    use RunsAiReview;
     use WithPagination;
 
     /** Where each deliverable was published. */
@@ -62,6 +66,9 @@ class ManagePromotions extends Component
 
     public string $adminNotes = '';
 
+    /** Sponsored articles: note to the buyer, sent with Request changes or Decline. */
+    public string $reviewNote = '';
+
     public function mount(): void
     {
         if ($this->openReference !== '') {
@@ -95,12 +102,73 @@ class ManagePromotions extends Component
         $this->deliverables = array_merge(array_fill_keys(array_keys(self::DELIVERABLES), ''), $promotion->deliverables ?? []);
         $this->metrics = array_merge(array_fill_keys(array_keys(self::METRICS), ''), array_map('strval', $promotion->metrics ?? []));
         $this->adminNotes = (string) $promotion->admin_notes;
+        $this->reviewNote = (string) $promotion->review_note;
+        $this->aiReview = [];
         $this->resetValidation();
     }
 
     public function close(): void
     {
         $this->openReference = '';
+        $this->aiReview = [];
+    }
+
+    /** Checks a sponsored article against config('promotions.sponsored_policy') (see RunsAiReview). */
+    protected function performAiReview(SubmissionReviewService $reviewer): array
+    {
+        $promotion = $this->reviewableArticle();
+
+        return [$promotion, $reviewer->reviewSponsored($promotion)];
+    }
+
+    /** Sends a sponsored article back to the buyer to edit and resubmit (still unpaid). */
+    public function requestChanges(): void
+    {
+        $this->validate(
+            ['reviewNote' => ['required', 'string', 'max:2000']],
+            ['reviewNote.required' => 'Write a note telling the buyer what to change.'],
+        );
+
+        $this->sendReview($this->reviewableArticle(), 'changes_requested', 'changes', 'Changes requested.');
+    }
+
+    /** Declines a sponsored article before payment and emails the buyer the note. */
+    public function declineArticle(): void
+    {
+        $this->validate(['reviewNote' => ['nullable', 'string', 'max:2000']]);
+
+        $this->sendReview($this->reviewableArticle(), 'declined', 'declined', 'Declined.');
+    }
+
+    private function sendReview(PromotionRequest $promotion, string $status, string $mailType, string $done): void
+    {
+        $promotion->forceFill([
+            'status' => $status,
+            'review_note' => $this->reviewNote ?: null,
+            'reviewed_at' => now(),
+        ])->save();
+
+        activity()->performedOn($promotion)->log("Sponsored article {$promotion->reference}: {$status}");
+
+        try {
+            Mail::to($promotion->email)->send(new SponsoredArticleReviewMail($promotion, $mailType));
+            session()->flash('success', "{$done} {$promotion->name} was emailed.");
+        } catch (\Throwable $e) {
+            Log::error('Sponsored article review email failed', ['reference' => $promotion->reference, 'error' => $e->getMessage()]);
+            session()->flash('error', "{$done} But the email to the buyer failed to send.");
+        }
+
+        $this->openReference = '';
+    }
+
+    /** The open order, if it is a sponsored article still in pre-payment review. */
+    private function reviewableArticle(): PromotionRequest
+    {
+        $promotion = $this->current();
+
+        abort_unless($promotion->isSponsoredArticle() && in_array($promotion->status, ['inquiry', 'changes_requested'], true), 403);
+
+        return $promotion;
     }
 
     public function save(): void
@@ -132,7 +200,7 @@ class ManagePromotions extends Component
 
         // A sponsored article passing review; with Stripe on, the buyer is sent a pay link.
         $approved = $promotion->isSponsoredArticle()
-            && $promotion->status === 'inquiry'
+            && in_array($promotion->status, ['inquiry', 'changes_requested'], true)
             && in_array($this->status, ['invoiced', 'pending_payment'], true)
             && app(PromotionCheckout::class)->isEnabled();
 
@@ -233,7 +301,7 @@ class ManagePromotions extends Component
     public function render(): View
     {
         $filters = [
-            'inquiries' => ['inquiry'],
+            'inquiries' => ['inquiry', 'changes_requested'],
             'awaiting_payment' => ['invoiced', 'pending_payment'],
             'open' => ['paid', 'in_production'],
             'live' => ['live'],

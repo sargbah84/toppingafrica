@@ -359,7 +359,7 @@ class CreatorSubmissionTest extends TestCase
                 'verdict' => 'request_changes',
                 'summary' => 'Ends with a call to vote.',
                 'issues' => [['rule' => 'not_an_advert', 'severity' => 'blocker', 'detail' => 'Asks readers to vote.']],
-                'note_to_creator' => 'Please remove the request for votes.',
+                'note' => 'Please remove the request for votes.',
             ]]],
             'usage' => ['input_tokens' => 100, 'output_tokens' => 50],
         ])]);
@@ -373,7 +373,7 @@ class CreatorSubmissionTest extends TestCase
             ->call('open', $submission->reference)
             ->call('runAiReview')
             ->assertSet('reviewNote', 'Please remove the request for votes.')
-            ->assertSee('Needs changes from the creator')
+            ->assertSee('Needs changes from the submitter')
             ->assertSee('Asks readers to vote.');
 
         Http::assertSent(fn ($request) => str_contains($request['system'], 'not_an_advert')

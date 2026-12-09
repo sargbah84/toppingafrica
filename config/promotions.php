@@ -163,6 +163,19 @@ return [
         ],
     ],
 
+    // Sponsored article policy; the AI review assistant checks articles against it.
+    // Keep in step with the terms on the sponsored article form.
+    'sponsored_policy' => [
+        'relevance' => 'Relevant to Africa or the African diaspora: an African company, product, market, audience or event.',
+        'restricted' => 'Not accepted at all: gambling or betting, adult content, political campaigns or partisan messaging, and unverified financial offers (guaranteed returns, crypto or forex schemes, investment or loan pitches, MLM, get-rich-quick).',
+        'honesty' => 'No false or unverifiable claims presented as fact, fake testimonials or statistics, or misleading health, financial or legal claims.',
+        'safety' => 'No hate speech, harassment, attacks on competitors or named people, graphic content, weapons, drugs or scams.',
+        'original' => 'Original text the buyer has the right to publish, not copied from another site or news outlet.',
+        'quality' => 'Readable, publishable English with a clear headline that reads as an article, not a bare list of features or a keyword-stuffed SEO page.',
+        'link' => 'One link, to the buyer\'s own legitimate site or product. The link text should read naturally and ideally appear in the article.',
+        'images' => 'Images are relevant and look owned by or licensed to the buyer.',
+    ],
+
     // Shortest article accepted for a sponsored placement.
     'sponsored_min_words' => 300,
 

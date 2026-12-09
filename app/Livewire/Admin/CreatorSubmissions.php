@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\RunsAiReview;
 use App\Mail\CreatorSubmissionMail;
 use App\Models\Category;
 use App\Models\CreatorSubmission;
@@ -27,6 +28,7 @@ use Livewire\WithPagination;
 #[Layout('components.layouts.admin')]
 class CreatorSubmissions extends Component
 {
+    use RunsAiReview;
     use WithPagination;
 
     public const PRESS_RELEASE_CATEGORY = 'press-releases';
@@ -41,9 +43,6 @@ class CreatorSubmissions extends Component
     public string $openReference = '';
 
     public string $reviewNote = '';
-
-    /** Last AI policy review of the open submission (advisory; see SubmissionReviewService). */
-    public array $aiReview = [];
 
     public function updatedSearch(): void
     {
@@ -69,25 +68,12 @@ class CreatorSubmissions extends Component
         $this->aiReview = [];
     }
 
-    /** Checks the open submission against the submission policy and drafts a note if it needs changes. */
-    public function runAiReview(SubmissionReviewService $reviewer): void
+    /** Checks the open submission against the submission policy (see RunsAiReview). */
+    protected function performAiReview(SubmissionReviewService $reviewer): array
     {
         $submission = $this->current();
 
-        try {
-            $this->aiReview = $reviewer->review($submission);
-        } catch (\Throwable $e) {
-            Log::error('Creator submission AI review failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
-            $this->aiReview = ['error' => 'AI review failed: '.$e->getMessage()];
-
-            return;
-        }
-
-        if (filled($this->aiReview['note_to_creator'])) {
-            $this->reviewNote = $this->aiReview['note_to_creator'];
-        }
-
-        activity()->performedOn($submission)->log("AI-reviewed creator submission {$submission->reference}: {$this->aiReview['verdict']}");
+        return [$submission, $reviewer->review($submission)];
     }
 
     /** Creates a draft post from the submission and opens it in the editor. */

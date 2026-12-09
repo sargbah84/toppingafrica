@@ -8,10 +8,12 @@ use App\Livewire\Admin\ManagePromotions;
 use App\Mail\PromotionAdminAlert;
 use App\Mail\PromotionApproved;
 use App\Mail\PromotionInquiryReceived;
+use App\Mail\SponsoredArticleReviewMail;
 use App\Models\Post;
 use App\Models\PromotionRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -256,6 +258,121 @@ class SponsoredArticleTest extends TestCase
             '<p>Only paragraph.</p><p><a href="https://acme.example">Acme</a></p>',
             $submission->articleHtml(),
         );
+    }
+
+    private function fakeAiReview(string $verdict, string $note): void
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => Http::response([
+            'content' => [['type' => 'tool_use', 'name' => 'submit_review', 'input' => [
+                'verdict' => $verdict, 'summary' => 'AI summary.', 'issues' => [], 'note' => $note,
+            ]]],
+            'usage' => ['input_tokens' => 100, 'output_tokens' => 50],
+        ])]);
+    }
+
+    public function test_ai_review_drafts_a_note_for_the_buyer(): void
+    {
+        $this->fakeAiReview('decline', 'We cannot publish forex trading offers.');
+        $submission = $this->makeSubmission(User::factory()->create());
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ManagePromotions::class)
+            ->call('open', $submission->reference)
+            ->call('runAiReview')
+            ->assertSet('reviewNote', 'We cannot publish forex trading offers.')
+            ->assertSee('Does not fit our policy');
+
+        Http::assertSent(fn ($request) => str_contains($request['system'], 'unverified financial offers')
+            && str_contains(json_encode($request['messages']), 'Acme Fintech'));
+    }
+
+    public function test_request_changes_then_buyer_resubmits_and_can_be_approved(): void
+    {
+        Mail::fake();
+        config(['promotions.online_payments' => true]);
+        $buyer = User::factory()->create(['email' => 'lauren@example.com']);
+        $submission = $this->makeSubmission($buyer);
+        $staff = User::factory()->create(['is_staff' => true]);
+
+        Livewire::actingAs($staff)
+            ->test(ManagePromotions::class)
+            ->call('open', $submission->reference)
+            ->call('requestChanges')
+            ->assertHasErrors('reviewNote')
+            ->set('reviewNote', 'Please remove the guaranteed returns claim.')
+            ->call('requestChanges');
+
+        $this->assertSame('changes_requested', $submission->fresh()->status);
+        Mail::assertSent(SponsoredArticleReviewMail::class, fn ($m) => $m->type === 'changes'
+            && $m->hasTo('lauren@example.com')
+            && str_contains($m->render(), 'Please remove the guaranteed returns claim.')
+            && str_contains($m->render(), route('sponsored.edit', $submission)));
+
+        $this->actingAs($buyer)->get('/dashboard/sponsored')->assertSee('Edit and resubmit');
+        $this->actingAs($buyer)->get(route('sponsored.edit', $submission))
+            ->assertOk()->assertSee('Please remove the guaranteed returns claim.');
+
+        $payload = collect($this->validPayload(['title' => 'Mobile money in Lagos, revised']))
+            ->only(['subject_name', 'title', 'article_body', 'primary_url', 'anchor_text'])->all();
+        $this->actingAs($buyer)->put(route('sponsored.update', $submission), $payload)
+            ->assertRedirect(route('dashboard.sponsored'));
+
+        $submission->refresh();
+        $this->assertSame('inquiry', $submission->status);
+        $this->assertSame('Mobile money in Lagos, revised', $submission->title);
+        $this->assertSame(9900, $submission->amount);
+        $this->assertTrue($submission->isResubmission());
+        Mail::assertSent(SponsoredArticleReviewMail::class, fn ($m) => $m->type === 'resubmitted' && $m->hasTo('team@example.com'));
+
+        Livewire::actingAs($staff)
+            ->test(ManagePromotions::class)
+            ->call('open', $submission->reference)
+            ->assertSee('Resubmitted after changes')
+            ->set('status', 'invoiced')
+            ->call('save');
+        Mail::assertSent(PromotionApproved::class, 1);
+
+        $this->actingAs($buyer)->get(route('sponsored.edit', $submission))->assertNotFound();
+    }
+
+    public function test_declining_a_sponsored_article_emails_the_buyer(): void
+    {
+        Mail::fake();
+        $submission = $this->makeSubmission(User::factory()->create(['email' => 'lauren@example.com']));
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ManagePromotions::class)
+            ->call('open', $submission->reference)
+            ->set('reviewNote', 'We do not publish betting promotions.')
+            ->call('declineArticle');
+
+        $this->assertSame('declined', $submission->fresh()->status);
+        Mail::assertSent(SponsoredArticleReviewMail::class, fn ($m) => $m->type === 'declined'
+            && $m->hasTo('lauren@example.com')
+            && str_contains($m->render(), 'We do not publish betting promotions.'));
+    }
+
+    public function test_only_the_buyer_can_edit_an_article_sent_back(): void
+    {
+        $submission = $this->makeSubmission(User::factory()->create(), ['status' => 'changes_requested']);
+
+        $this->actingAs(User::factory()->create())->get(route('sponsored.edit', $submission))->assertNotFound();
+        $this->actingAs(User::factory()->create())->put(route('sponsored.update', $submission), [])->assertNotFound();
+    }
+
+    public function test_review_actions_are_refused_once_paid(): void
+    {
+        $submission = $this->makeSubmission(User::factory()->create(), ['status' => 'paid']);
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ManagePromotions::class)
+            ->call('open', $submission->reference)
+            ->set('reviewNote', 'x')
+            ->call('requestChanges')
+            ->assertForbidden();
+
+        $this->assertSame('paid', $submission->fresh()->status);
     }
 
     public function test_contributor_role_exists_without_permissions(): void

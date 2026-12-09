@@ -70,6 +70,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/promote/sponsored-article', [SponsoredArticleController::class, 'store'])
             ->middleware('throttle:6,1')
             ->name('sponsored.store');
+        // Edit and resubmit after an editor asks for changes (before payment).
+        Route::get('/promote/sponsored-article/{promotion}/edit', [SponsoredArticleController::class, 'edit'])->name('sponsored.edit');
+        Route::put('/promote/sponsored-article/{promotion}', [SponsoredArticleController::class, 'update'])
+            ->middleware('throttle:6,1')
+            ->name('sponsored.update');
     });
 
     // Free articles / press releases from creators with a live page.

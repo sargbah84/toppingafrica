@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\RunsAiReview;
 use App\Mail\ContributorApplicationMail;
 use App\Models\ContributorApplication;
+use App\Services\Blog\SubmissionReviewService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
@@ -22,6 +24,7 @@ use Livewire\WithPagination;
 #[Layout('components.layouts.admin')]
 class ContributorApplications extends Component
 {
+    use RunsAiReview;
     use WithPagination;
 
     public const FILTERS = ['pending', 'approved', 'declined', 'revoked'];
@@ -57,12 +60,22 @@ class ContributorApplications extends Component
         $this->openReference = $application?->reference ?? '';
         $this->reviewNote = (string) $application?->review_note;
         $this->monthlyLimit = $application?->monthly_limit !== null ? (string) $application->monthly_limit : '';
+        $this->aiReview = [];
         $this->resetValidation();
     }
 
     public function close(): void
     {
         $this->openReference = '';
+        $this->aiReview = [];
+    }
+
+    /** Screens the open application against config('contributors.policy') (see RunsAiReview). */
+    protected function performAiReview(SubmissionReviewService $reviewer): array
+    {
+        $application = $this->current();
+
+        return [$application, $reviewer->reviewApplication($application)];
     }
 
     public function approve(): void

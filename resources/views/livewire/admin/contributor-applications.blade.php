@@ -161,6 +161,12 @@
                         @error('monthlyLimit') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                     </div>
 
+                    @if($selected->status === 'pending')
+                        <x-admin.ai-review :review="$aiReview"
+                            description="Screens the bio, story idea and samples against what we look for. It can't open the sample links. Advisory only."
+                            note-hint="A suggested note has been put in the box below. Edit it before declining." />
+                    @endif
+
                     @if($selected->status !== 'approved')
                         <div>
                             <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the applicant <span class="font-normal text-gray-500">(included in the email)</span></label>

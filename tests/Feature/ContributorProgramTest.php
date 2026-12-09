@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -70,6 +71,29 @@ class ContributorProgramTest extends TestCase
             'links' => [['url' => 'https://example.com', 'label' => 'Source']],
             'rights_confirmed' => '1',
         ];
+    }
+
+    public function test_ai_review_screens_an_application_and_drafts_a_decline_note(): void
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => Http::response([
+            'content' => [['type' => 'tool_use', 'name' => 'submit_review', 'input' => [
+                'verdict' => 'decline', 'summary' => 'Looks like a link-selling agency.', 'issues' => [], 'note' => 'Share samples of your own writing.',
+            ]]],
+            'usage' => ['input_tokens' => 100, 'output_tokens' => 50],
+        ])]);
+        $user = User::factory()->create(['name' => 'Kofi Mensah']);
+        $this->actingAs($user)->post('/dashboard/contributor', $this->application());
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ContributorApplications::class)
+            ->call('open', ContributorApplication::sole()->reference)
+            ->call('runAiReview')
+            ->assertSet('reviewNote', 'Share samples of your own writing.')
+            ->assertSee('Looks like a link-selling agency.');
+
+        Http::assertSent(fn ($request) => $request['tools'][0]['input_schema']['properties']['verdict']['enum'] === ['approve', 'decline']
+            && str_contains(json_encode($request['messages']), '@kofi'));
     }
 
     public function test_applicant_cannot_submit_articles_until_approved(): void

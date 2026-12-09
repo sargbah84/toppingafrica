@@ -17,6 +17,7 @@ class PromotionRequest extends Model implements HasMedia
 
     public const STATUSES = [
         'inquiry' => 'New inquiry',
+        'changes_requested' => 'Changes requested',
         'invoiced' => 'Invoice sent',
         'pending_payment' => 'Checkout not completed',
         'paid' => 'Paid — new',
@@ -66,6 +67,7 @@ class PromotionRequest extends Model implements HasMedia
         'preferred_date' => 'date',
         'paid_at' => 'datetime',
         'live_at' => 'datetime',
+        'reviewed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -154,6 +156,18 @@ class PromotionRequest extends Model implements HasMedia
         return ! $this->isPaid() && in_array($this->status, ['invoiced', 'pending_payment'], true);
     }
 
+    /** A sponsored article sent back to the buyer to edit and resubmit. */
+    public function awaitingChanges(): bool
+    {
+        return $this->status === 'changes_requested';
+    }
+
+    /** A sponsored article back in review after the buyer made requested changes. */
+    public function isResubmission(): bool
+    {
+        return $this->status === 'inquiry' && $this->reviewed_at !== null;
+    }
+
     public function isSponsoredArticle(): bool
     {
         return $this->promo_type === self::SPONSORED_ARTICLE;
@@ -164,6 +178,7 @@ class PromotionRequest extends Model implements HasMedia
     {
         return match ($this->status) {
             'inquiry' => 'In review',
+            'changes_requested' => 'Changes requested: edit and resubmit',
             'invoiced', 'pending_payment' => 'Approved — awaiting payment',
             'paid', 'in_production' => 'Paid — being published',
             'live', 'completed' => 'Published',

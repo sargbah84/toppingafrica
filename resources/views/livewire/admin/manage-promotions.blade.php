@@ -78,7 +78,7 @@
                                 'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
                                 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' => in_array($promotion->status, ['inquiry', 'paid']),
                                 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300' => $promotion->status === 'invoiced',
-                                'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' => $promotion->status === 'in_production',
+                                'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' => in_array($promotion->status, ['in_production', 'changes_requested']),
                                 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' => in_array($promotion->status, ['live', 'completed']),
                                 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => in_array($promotion->status, ['pending_payment', 'declined', 'cancelled']),
                             ])>{{ $promotion->status_label }}</span>
@@ -171,6 +171,50 @@
                                     </a>
                                 @endforeach
                             </div>
+                        </div>
+                    @endif
+
+                    {{-- Pre-payment editorial review of a sponsored article --}}
+                    @if($selected->isSponsoredArticle() && in_array($selected->status, ['inquiry', 'changes_requested'], true))
+                        <hr class="border-gray-200 dark:border-gray-700">
+
+                        @if($selected->isResubmission())
+                            <div class="rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3">
+                                <p class="font-semibold text-blue-800 dark:text-blue-300">Resubmitted after changes</p>
+                                @if(filled($selected->review_note))
+                                    <p class="mt-1 text-blue-800 dark:text-blue-300 whitespace-pre-line"><span class="font-medium">You asked:</span> {{ $selected->review_note }}</p>
+                                @endif
+                            </div>
+                        @elseif($selected->awaitingChanges())
+                            <div class="rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3 text-blue-800 dark:text-blue-300">
+                                Waiting for the buyer to edit and resubmit. You can still approve it below or decline it as it is.
+                            </div>
+                        @endif
+
+                        <div class="space-y-4">
+                            <x-admin.ai-review :review="$aiReview"
+                                description="Checks the article, link and images against the sponsored content policy. Advisory only."
+                                note-hint="A suggested note has been put in the box below. Edit it, then use Request changes or Decline." />
+
+                            <div>
+                                <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the buyer <span class="font-normal text-gray-500">(sent with Request changes or Decline)</span></label>
+                                <textarea wire:model="reviewNote" rows="3" maxlength="2000"
+                                          class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
+                                @error('reviewNote') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="flex flex-wrap gap-3">
+                                <button wire:click="requestChanges" wire:loading.attr="disabled"
+                                        wire:confirm="Send this note and ask the buyer to edit and resubmit?"
+                                        class="inline-flex items-center px-4 py-2 rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-60">
+                                    {{ $selected->awaitingChanges() ? 'Send note again' : 'Request changes' }}
+                                </button>
+                                <button wire:click="declineArticle" wire:loading.attr="disabled"
+                                        wire:confirm="Decline this article and email the buyer? They have not been charged."
+                                        class="inline-flex items-center px-4 py-2 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-60">
+                                    Decline
+                                </button>
+                            </div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">To approve, set the status below to <strong>Invoice sent</strong>.</p>
                         </div>
                     @endif
 
