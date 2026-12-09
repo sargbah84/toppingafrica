@@ -11,6 +11,7 @@ use App\Models\CreatorSubmission;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -288,5 +289,113 @@ class CreatorSubmissionTest extends TestCase
         $this->assertSame('Reads like an advert.', $submission->fresh()->review_note);
         Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'declined' && $m->hasTo('ada@example.com'));
         $this->assertDatabaseCount('posts', 0);
+    }
+
+    public function test_request_changes_then_creator_resubmits_without_using_a_slot(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+        $editor = User::factory()->create(['is_staff' => true]);
+
+        Livewire::actingAs($editor)
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->call('requestChanges')
+            ->assertHasErrors('reviewNote')
+            ->set('reviewNote', 'Please remove the request for votes.')
+            ->call('requestChanges');
+
+        $this->assertSame('changes_requested', $submission->fresh()->status);
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'changes'
+            && $m->hasTo('ada@example.com')
+            && str_contains($m->render(), 'Please remove the request for votes.')
+            && str_contains($m->render(), route('creator-submissions.edit', $submission)));
+
+        $this->actingAs($user)->get('/dashboard/articles')->assertSee('Edit and resubmit');
+        $this->actingAs($user)->get(route('creator-submissions.edit', $submission))
+            ->assertOk()->assertSee('Please remove the request for votes.')->assertSee('Ada Beats drops new Afrobeats EP');
+
+        $this->actingAs($user)
+            ->put(route('creator-submissions.update', $submission), $this->payload($creator, ['title' => 'Ada Beats drops new EP']))
+            ->assertRedirect(route('dashboard.articles'));
+
+        $submission->refresh();
+        $this->assertSame('pending', $submission->status);
+        $this->assertSame('Ada Beats drops new EP', $submission->title);
+        $this->assertTrue($submission->isResubmission());
+        $this->assertDatabaseCount('creator_submissions', 1);
+        $this->assertSame(1, CreatorSubmission::remainingThisMonth($user));
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'resubmitted' && $m->hasTo('team@example.com'));
+
+        Livewire::actingAs($editor)
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->assertSee('Resubmitted after changes');
+
+        // Once back in review it can't be edited again.
+        $this->actingAs($user)->get(route('creator-submissions.edit', $submission))->assertNotFound();
+    }
+
+    public function test_only_the_owner_can_edit_a_submission_sent_back(): void
+    {
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+        $submission->forceFill(['status' => 'changes_requested'])->save();
+
+        $other = User::factory()->create();
+        $this->actingAs($other)->get(route('creator-submissions.edit', $submission))->assertNotFound();
+        $this->actingAs($other)->put(route('creator-submissions.update', $submission), $this->payload($creator))->assertNotFound();
+        $this->assertSame('changes_requested', $submission->fresh()->status);
+    }
+
+    public function test_ai_review_shows_issues_and_drafts_the_note(): void
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => Http::response([
+            'content' => [['type' => 'tool_use', 'name' => 'submit_review', 'input' => [
+                'verdict' => 'request_changes',
+                'summary' => 'Ends with a call to vote.',
+                'issues' => [['rule' => 'not_an_advert', 'severity' => 'blocker', 'detail' => 'Asks readers to vote.']],
+                'note_to_creator' => 'Please remove the request for votes.',
+            ]]],
+            'usage' => ['input_tokens' => 100, 'output_tokens' => 50],
+        ])]);
+
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->call('runAiReview')
+            ->assertSet('reviewNote', 'Please remove the request for votes.')
+            ->assertSee('Needs changes from the creator')
+            ->assertSee('Asks readers to vote.');
+
+        Http::assertSent(fn ($request) => str_contains($request['system'], 'not_an_advert')
+            && str_contains(json_encode($request['messages']), 'Ada Beats drops new Afrobeats EP')
+            && $request['tool_choice']['name'] === 'submit_review');
+        $this->assertSame('pending', $submission->fresh()->status);
+    }
+
+    public function test_ai_review_failure_is_shown_in_the_panel(): void
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => Http::response(['error' => 'overloaded'], 529)]);
+
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', CreatorSubmission::sole()->reference)
+            ->set('reviewNote', 'My own note')
+            ->call('runAiReview')
+            ->assertSee('AI review failed')
+            ->assertSet('reviewNote', 'My own note');
     }
 }

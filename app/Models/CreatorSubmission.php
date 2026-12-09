@@ -27,6 +27,7 @@ class CreatorSubmission extends Model implements HasMedia
 
     public const STATUSES = [
         'pending' => 'Pending review',
+        'changes_requested' => 'Changes requested',
         'approved' => 'Approved',
         'declined' => 'Declined',
     ];
@@ -152,6 +153,18 @@ class CreatorSubmission extends Model implements HasMedia
         return self::STATUSES[$this->status] ?? Str::headline($this->status);
     }
 
+    /** Sent back by an editor; the submitter may edit and resubmit it (no extra monthly slot). */
+    public function awaitingChanges(): bool
+    {
+        return $this->status === 'changes_requested';
+    }
+
+    /** Back in the queue after the editor asked for changes. */
+    public function isResubmission(): bool
+    {
+        return $this->status === 'pending' && $this->reviewed_at !== null;
+    }
+
     public function isPublished(): bool
     {
         return $this->post?->status === 'published';
@@ -163,6 +176,7 @@ class CreatorSubmission extends Model implements HasMedia
         return match (true) {
             $this->isPublished() => 'Published',
             $this->status === 'approved' => 'Approved — being prepared',
+            $this->status === 'changes_requested' => 'Changes requested: edit and resubmit',
             $this->status === 'declined' => 'Not accepted',
             default => 'In review',
         };

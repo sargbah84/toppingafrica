@@ -23,7 +23,7 @@
 
     <div class="mb-4 border-b border-gray-200 dark:border-gray-700">
         <nav class="-mb-px flex gap-x-6 overflow-x-auto" aria-label="Tabs">
-            @foreach(['pending' => 'Pending review', 'approved' => 'Approved', 'declined' => 'Declined', 'all' => 'All'] as $key => $label)
+            @foreach(['pending' => 'Pending review', 'changes_requested' => 'Changes requested', 'approved' => 'Approved', 'declined' => 'Declined', 'all' => 'All'] as $key => $label)
                 <button wire:click="$set('filter', '{{ $key }}')"
                         class="whitespace-nowrap border-b-2 pb-3 px-1 text-sm font-medium transition {{ $filter === $key ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300' }}">
                     {{ $label }}
@@ -66,6 +66,7 @@
                             <span @class([
                                 'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold',
                                 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' => $submission->status === 'pending',
+                                'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' => $submission->status === 'changes_requested',
                                 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' => $submission->status === 'approved',
                                 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $submission->status === 'declined',
                             ])>{{ $submission->isPublished() ? 'Published' : $submission->status_label }}</span>
@@ -165,10 +166,63 @@
 
                     <hr class="border-gray-200 dark:border-gray-700">
 
-                    @if($selected->status === 'pending')
+                    @if($selected->isResubmission())
+                        <div class="rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3">
+                            <p class="font-semibold text-blue-800 dark:text-blue-300">Resubmitted after changes</p>
+                            @if(filled($selected->review_note))
+                                <p class="mt-1 text-blue-800 dark:text-blue-300 whitespace-pre-line"><span class="font-medium">You asked:</span> {{ $selected->review_note }}</p>
+                            @endif
+                        </div>
+                    @elseif($selected->awaitingChanges())
+                        <div class="rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3 text-blue-800 dark:text-blue-300">
+                            Waiting for the {{ $selected->creator_id ? 'creator' : 'contributor' }} to edit and resubmit. You can still approve or decline it as it is.
+                        </div>
+                    @endif
+
+                    @if(in_array($selected->status, ['pending', 'changes_requested'], true))
                         <div class="space-y-4">
+                            <div class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-3">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900 dark:text-white">AI policy review</h3>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">Checks the text, links and images against the submission policy. Advisory only.</p>
+                                    </div>
+                                    <button wire:click="runAiReview" wire:loading.attr="disabled" wire:target="runAiReview"
+                                            class="shrink-0 inline-flex items-center px-3 py-1.5 rounded-md border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-60">
+                                        <span wire:loading.remove wire:target="runAiReview">{{ $aiReview ? 'Review again' : 'Review with AI' }}</span>
+                                        <span wire:loading wire:target="runAiReview">Reviewing…</span>
+                                    </button>
+                                </div>
+
+                                @if(isset($aiReview['error']))
+                                    <p class="text-sm text-red-600 dark:text-red-400">{{ $aiReview['error'] }}</p>
+                                @elseif(isset($aiReview['verdict']))
+                                    <div class="rounded-md px-3 py-2 {{ [
+                                        'approve' => 'bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-300',
+                                        'approve_with_edits' => 'bg-blue-50 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+                                        'request_changes' => 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+                                    ][$aiReview['verdict']] ?? 'bg-red-50 text-red-800 dark:bg-red-900/30 dark:text-red-300' }}">
+                                        <p class="font-semibold">{{ \App\Services\Blog\SubmissionReviewService::VERDICTS[$aiReview['verdict']] }}</p>
+                                        @if(filled($aiReview['summary']))<p class="mt-0.5">{{ $aiReview['summary'] }}</p>@endif
+                                    </div>
+                                    @if($aiReview['issues'])
+                                        <ul class="space-y-2">
+                                            @foreach($aiReview['issues'] as $issue)
+                                                <li class="flex gap-2">
+                                                    <span class="shrink-0 mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase {{ $issue['severity'] === 'blocker' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' }}">{{ $issue['severity'] }}</span>
+                                                    <span class="text-gray-700 dark:text-gray-300"><span class="font-medium">{{ \Illuminate\Support\Str::headline($issue['rule']) }}:</span> {{ $issue['detail'] }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                    @if(filled($aiReview['note_to_creator']))
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">A suggested note has been put in the box below. Edit it, then use Request changes.</p>
+                                    @endif
+                                @endif
+                            </div>
+
                             <div>
-                                <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the {{ $selected->creator_id ? 'creator' : 'contributor' }} <span class="font-normal text-gray-500">(included in the decline email)</span></label>
+                                <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the {{ $selected->creator_id ? 'creator' : 'contributor' }} <span class="font-normal text-gray-500">(sent with Request changes or Decline)</span></label>
                                 <textarea wire:model="reviewNote" rows="3" maxlength="2000"
                                           class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
                                 @error('reviewNote') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
@@ -178,6 +232,11 @@
                                         class="inline-flex items-center px-4 py-2 rounded-md bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 disabled:opacity-60">
                                     Approve &amp; open as draft
                                 </button>
+                                <button wire:click="requestChanges" wire:loading.attr="disabled"
+                                        wire:confirm="Send this note and ask the {{ $selected->creator_id ? 'creator' : 'contributor' }} to edit and resubmit?"
+                                        class="inline-flex items-center px-4 py-2 rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-60">
+                                    {{ $selected->awaitingChanges() ? 'Send note again' : 'Request changes' }}
+                                </button>
                                 <button wire:click="decline" wire:loading.attr="disabled"
                                         wire:confirm="Decline this submission and email the creator?"
                                         class="inline-flex items-center px-4 py-2 rounded-md bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-semibold hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-60">
@@ -185,7 +244,7 @@
                                 </button>
                             </div>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
-                                Approving creates a draft post ({{ $selected->creator_id ? 'creator attached' : 'contributor byline' }}, cover image set{{ $selected->kind === 'press_release' ? ', filed under Press Releases' : '' }}) and opens the editor. The creator is emailed automatically when you publish it.
+                                Approving creates a draft post ({{ $selected->creator_id ? 'creator attached' : 'contributor byline' }}, cover image set{{ $selected->kind === 'press_release' ? ', filed under Press Releases' : '' }}) and opens the editor. The creator is emailed automatically when you publish it. Request changes emails your note with a link to edit and resubmit, without using another free slot.
                             </p>
                         </div>
                     @elseif($selected->status === 'approved' && $selected->post_id)

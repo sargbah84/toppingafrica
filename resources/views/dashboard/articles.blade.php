@@ -73,12 +73,17 @@
                                         &middot; Submitted {{ $submission->created_at->format('M j, Y') }}
                                     </p>
                                     <p class="mt-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">{{ $submission->creator_status }}</p>
-                                    @if($submission->status === 'declined' && filled($submission->review_note))
+                                    @if(in_array($submission->status, ['declined', 'changes_requested'], true) && filled($submission->review_note))
                                         <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400 whitespace-pre-line">Editor's note: {{ $submission->review_note }}</p>
                                     @endif
                                 </div>
 
-                                @if($submission->isPublished())
+                                @if($submission->awaitingChanges())
+                                    <a href="{{ route('creator-submissions.edit', $submission) }}"
+                                       class="flex-shrink-0 inline-flex items-center justify-center px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition-colors">
+                                        Edit and resubmit
+                                    </a>
+                                @elseif($submission->isPublished())
                                     <div class="flex flex-col gap-2 flex-shrink-0">
                                         <a href="{{ route('blog.show', $submission->post->slug) }}" target="_blank"
                                            class="inline-flex items-center justify-center px-3 py-1.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold rounded-md hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">

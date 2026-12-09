@@ -10,6 +10,7 @@ use App\Models\CreatorSubmission;
 use App\Support\SubmissionHtml;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
@@ -48,17 +49,81 @@ class CreatorSubmissionController extends Controller
     {
         $user = $request->user();
 
-        return view('creator-submissions.create', [
-            'creators' => CreatorSubmission::eligibleCreators($user),
-            'isContributor' => $user->approvedContributorApplication() !== null,
+        return view('creator-submissions.create', $this->formData($request) + [
             'remaining' => CreatorSubmission::remainingThisMonth($user),
             'limit' => CreatorSubmission::monthlyLimit($user),
+        ]);
+    }
+
+    /** Edit a submission an editor sent back for changes. */
+    public function edit(Request $request, CreatorSubmission $submission): View
+    {
+        $this->authorizeResubmission($request, $submission);
+
+        return view('creator-submissions.edit', $this->formData($request) + ['submission' => $submission->load('media')]);
+    }
+
+    /** Saves the edits and puts the submission back in the review queue (no extra monthly slot). */
+    public function update(Request $request, CreatorSubmission $submission): RedirectResponse
+    {
+        $this->authorizeResubmission($request, $submission);
+
+        $user = $request->user();
+        $data = $this->validated($request, CreatorSubmission::eligibleCreators($user), $user->approvedContributorApplication() !== null);
+
+        $this->verifyTurnstile($request, 'creator_submission');
+
+        $submission->forceFill([
+            'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
+            'kind' => $data['kind'],
+            'title' => $data['title'],
+            'body' => $data['body'],
+            'links' => $data['links'],
+            'notes' => $data['notes'],
+            // reviewed_at/review_note stay: they mark this as a resubmission for the editor.
+            'status' => 'pending',
+        ])->save();
+
+        // New uploads replace the old images; no uploads keeps them.
+        if ($request->hasFile('images')) {
+            $submission->clearMediaCollection('images');
+            foreach ($request->file('images', []) as $file) {
+                $submission->addMedia($file)->toMediaCollection('images');
+            }
+        }
+
+        $submission->load(['user', 'creator']);
+        activity()->performedOn($submission)->causedBy($user)->log("Creator submission {$submission->reference} resubmitted after changes");
+
+        try {
+            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+                ->send(new CreatorSubmissionMail($submission, 'resubmitted'));
+        } catch (\Throwable $e) {
+            Log::error('Creator submission resubmitted email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('dashboard.articles')
+            ->with('success', "Thanks! Your updated {$submission->kind_label} is back in review (reference {$submission->reference}).");
+    }
+
+    private function authorizeResubmission(Request $request, CreatorSubmission $submission): void
+    {
+        abort_unless($submission->user_id === $request->user()->id && $submission->awaitingChanges(), 404);
+    }
+
+    private function formData(Request $request): array
+    {
+        $user = $request->user();
+
+        return [
+            'creators' => CreatorSubmission::eligibleCreators($user),
+            'isContributor' => $user->approvedContributorApplication() !== null,
             'kinds' => config('creator-submissions.kinds'),
             'minWords' => (int) config('creator-submissions.min_words'),
             'maxWords' => (int) config('creator-submissions.max_words'),
             'maxLinks' => (int) config('creator-submissions.max_links'),
             'maxImages' => (int) config('creator-submissions.max_images'),
-        ]);
+        ];
     }
 
     public function store(Request $request): RedirectResponse
@@ -76,6 +141,44 @@ class CreatorSubmissionController extends Controller
                 ->with('error', "You've used this month's free submissions. You can still publish it as a sponsored article.");
         }
 
+        $data = $this->validated($request, $creators, $isContributor);
+
+        $this->verifyTurnstile($request, 'creator_submission');
+
+        $submission = CreatorSubmission::create([
+            'user_id' => $user->id,
+            'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
+            'kind' => $data['kind'],
+            'title' => $data['title'],
+            'body' => $data['body'],
+            'links' => $data['links'],
+            'notes' => $data['notes'],
+            'status' => 'pending',
+        ]);
+
+        foreach ($request->file('images', []) as $file) {
+            $submission->addMedia($file)->toMediaCollection('images');
+        }
+
+        $submission->load(['user', 'creator']);
+        activity()->performedOn($submission)->causedBy($user)
+            ->log("Creator submission {$submission->reference} from ".($submission->creator?->name ?? "contributor {$user->name}"));
+
+        try {
+            Mail::to($user->email)->send(new CreatorSubmissionMail($submission, 'received'));
+            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+                ->send(new CreatorSubmissionMail($submission, 'admin'));
+        } catch (\Throwable $e) {
+            Log::error('Creator submission email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('dashboard.articles')
+            ->with('success', "Thanks! Your {$submission->kind_label} is in review (reference {$submission->reference}). We'll email you when it's published.");
+    }
+
+    /** Validates the submission form (new or resubmitted) and returns clean values. */
+    private function validated(Request $request, Collection $creators, bool $isContributor): array
+    {
         $minWords = (int) config('creator-submissions.min_words');
         $maxWords = (int) config('creator-submissions.max_words');
 
@@ -130,42 +233,14 @@ class CreatorSubmissionController extends Controller
             'images.*' => 'image :position',
         ]);
 
-        $this->verifyTurnstile($request, 'creator_submission');
-
-        $links = collect($data['links'] ?? [])
+        $data['links'] = collect($data['links'] ?? [])
             ->filter(fn ($link) => filled($link['url'] ?? null))
             ->map(fn ($link) => ['url' => $link['url'], 'label' => trim((string) ($link['label'] ?? ''))])
             ->values()
             ->all();
+        $data['title'] = plain_text($data['title']);
+        $data['notes'] = filled($data['notes'] ?? null) ? plain_text($data['notes']) : null;
 
-        $submission = CreatorSubmission::create([
-            'user_id' => $user->id,
-            'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
-            'kind' => $data['kind'],
-            'title' => plain_text($data['title']),
-            'body' => $data['body'],
-            'links' => $links,
-            'notes' => filled($data['notes'] ?? null) ? plain_text($data['notes']) : null,
-            'status' => 'pending',
-        ]);
-
-        foreach ($request->file('images', []) as $file) {
-            $submission->addMedia($file)->toMediaCollection('images');
-        }
-
-        $submission->load(['user', 'creator']);
-        activity()->performedOn($submission)->causedBy($user)
-            ->log("Creator submission {$submission->reference} from ".($submission->creator?->name ?? "contributor {$user->name}"));
-
-        try {
-            Mail::to($user->email)->send(new CreatorSubmissionMail($submission, 'received'));
-            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
-                ->send(new CreatorSubmissionMail($submission, 'admin'));
-        } catch (\Throwable $e) {
-            Log::error('Creator submission email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
-        }
-
-        return redirect()->route('dashboard.articles')
-            ->with('success', "Thanks! Your {$submission->kind_label} is in review (reference {$submission->reference}). We'll email you when it's published.");
+        return $data;
     }
 }

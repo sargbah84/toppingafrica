@@ -15,6 +15,8 @@ use Illuminate\Queue\SerializesModels;
  * Every email about a free creator submission:
  *  - received:  to the creator, on submit
  *  - admin:     to the team, on submit
+ *  - changes:     to the creator, with the editor's note and an edit link
+ *  - resubmitted: to the team, when the creator resubmits after changes
  *  - declined:  to the creator, with the editor's note
  *  - published: to the creator, with the live link and a paid-placement offer
  */
@@ -22,7 +24,7 @@ class CreatorSubmissionMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public const TYPES = ['received', 'admin', 'declined', 'published'];
+    public const TYPES = ['received', 'admin', 'changes', 'resubmitted', 'declined', 'published'];
 
     public function __construct(public CreatorSubmission $submission, public string $type)
     {
@@ -38,6 +40,8 @@ class CreatorSubmissionMail extends Mailable
         return new Envelope(subject: match ($this->type) {
             'received' => "We've received your {$this->kind()} ({$this->submission->reference})",
             'admin' => ($this->submission->creator ? 'New creator ' : 'New contributor ')."{$this->kind()}: {$title}",
+            'changes' => "Changes requested for your {$this->kind()} ({$this->submission->reference})",
+            'resubmitted' => "Resubmitted {$this->kind()}: {$title}",
             'declined' => "Update on your {$this->kind()} ({$this->submission->reference})",
             'published' => "You're live on Topping Africa: {$title}",
         });
@@ -64,6 +68,24 @@ class CreatorSubmissionMail extends Mailable
                 'New creator submission',
                 [
                     ($s->creator ? $creator : "Contributor {$creator}")." submitted a free {$this->kind()}: <strong>{$title}</strong>.",
+                ],
+                route('admin.creator-submissions.index', ['open' => $s->reference]),
+                'Review it',
+            ],
+            'changes' => [
+                'Hi '.e($s->user?->name).',',
+                array_values(array_filter([
+                    "Thanks for sending us <strong>{$title}</strong>. Our editors would like to publish it, but it needs a few changes first.",
+                    filled($s->review_note) ? '<em>What to change:</em> '.nl2br(e($s->review_note)) : null,
+                    "Edit it and resubmit from your dashboard. A resubmission doesn't use another of your free monthly submissions.",
+                ])),
+                route('creator-submissions.edit', $s),
+                'Edit and resubmit',
+            ],
+            'resubmitted' => [
+                'Submission resubmitted',
+                [
+                    ($s->creator ? $creator : "Contributor {$creator}")." resubmitted <strong>{$title}</strong> after you asked for changes.",
                 ],
                 route('admin.creator-submissions.index', ['open' => $s->reference]),
                 'Review it',

@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\CreatorSubmission;
 use App\Models\Post;
 use App\Services\Blog\ReadingTimeCalculator;
+use App\Services\Blog\SubmissionReviewService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -41,6 +42,9 @@ class CreatorSubmissions extends Component
 
     public string $reviewNote = '';
 
+    /** Last AI policy review of the open submission (advisory; see SubmissionReviewService). */
+    public array $aiReview = [];
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -55,12 +59,35 @@ class CreatorSubmissions extends Component
     {
         $this->openReference = CreatorSubmission::where('reference', $reference)->value('reference') ?? '';
         $this->reviewNote = (string) CreatorSubmission::where('reference', $reference)->value('review_note');
+        $this->aiReview = [];
         $this->resetValidation();
     }
 
     public function close(): void
     {
         $this->openReference = '';
+        $this->aiReview = [];
+    }
+
+    /** Checks the open submission against the submission policy and drafts a note if it needs changes. */
+    public function runAiReview(SubmissionReviewService $reviewer): void
+    {
+        $submission = $this->current();
+
+        try {
+            $this->aiReview = $reviewer->review($submission);
+        } catch (\Throwable $e) {
+            Log::error('Creator submission AI review failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+            $this->aiReview = ['error' => 'AI review failed: '.$e->getMessage()];
+
+            return;
+        }
+
+        if (filled($this->aiReview['note_to_creator'])) {
+            $this->reviewNote = $this->aiReview['note_to_creator'];
+        }
+
+        activity()->performedOn($submission)->log("AI-reviewed creator submission {$submission->reference}: {$this->aiReview['verdict']}");
     }
 
     /** Creates a draft post from the submission and opens it in the editor. */
@@ -134,6 +161,42 @@ class CreatorSubmissions extends Component
         return redirect()->route('admin.blog.posts.edit', $post->id);
     }
 
+    /** Sends the submission back to the creator with the note; they edit and resubmit it. */
+    public function requestChanges(): void
+    {
+        $this->validate(
+            ['reviewNote' => ['required', 'string', 'max:2000']],
+            ['reviewNote.required' => 'Write a note telling the creator what to change.'],
+        );
+
+        $submission = $this->current();
+
+        if ($submission->post_id) {
+            session()->flash('error', 'This submission already has a post. Edit the post instead.');
+
+            return;
+        }
+
+        $submission->forceFill([
+            'status' => 'changes_requested',
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+            'review_note' => $this->reviewNote,
+        ])->save();
+
+        activity()->performedOn($submission)->log("Requested changes to creator submission {$submission->reference}");
+
+        try {
+            Mail::to($submission->user->email)->send(new CreatorSubmissionMail($submission->load(['user', 'creator']), 'changes'));
+            session()->flash('success', "Changes requested. {$submission->user->name} was emailed.");
+        } catch (\Throwable $e) {
+            Log::error('Creator submission changes email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Changes requested, but the email to the creator failed to send.');
+        }
+
+        $this->openReference = '';
+    }
+
     public function decline(): void
     {
         $this->validate(['reviewNote' => ['nullable', 'string', 'max:2000']]);
@@ -171,7 +234,7 @@ class CreatorSubmissions extends Component
 
     public function render(): View
     {
-        $filters = ['pending', 'approved', 'declined'];
+        $filters = array_keys(CreatorSubmission::STATUSES);
 
         $counts = collect($filters)->mapWithKeys(fn ($status) => [$status => CreatorSubmission::where('status', $status)->count()]);
         $counts['all'] = CreatorSubmission::count();

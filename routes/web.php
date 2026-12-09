@@ -79,6 +79,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/dashboard/articles', [CreatorSubmissionController::class, 'store'])
             ->middleware('throttle:6,1')
             ->name('creator-submissions.store');
+        // Edit and resubmit after an editor asks for changes.
+        Route::get('/dashboard/articles/{submission}/edit', [CreatorSubmissionController::class, 'edit'])->name('creator-submissions.edit');
+        Route::put('/dashboard/articles/{submission}', [CreatorSubmissionController::class, 'update'])
+            ->middleware('throttle:6,1')
+            ->name('creator-submissions.update');
     });
 
     // Contributor program: an editor screens every application. (The GET
