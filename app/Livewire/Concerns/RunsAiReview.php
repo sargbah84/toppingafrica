@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * "Review with AI" for an admin review panel (see <x-admin.ai-review>).
- * The result is advisory; a suggested note is copied into $reviewNote.
+ * The result is advisory; a suggested note is copied into $reviewNote
+ * (or the property aiReviewNoteField() names).
  */
 trait RunsAiReview
 {
@@ -25,16 +26,22 @@ trait RunsAiReview
         try {
             [$subject, $this->aiReview] = $this->performAiReview($reviewer);
         } catch (\Throwable $e) {
-            Log::error('AI review failed', ['component' => static::class, 'reference' => $this->openReference, 'error' => $e->getMessage()]);
+            Log::error('AI review failed', ['component' => static::class, 'error' => $e->getMessage()]);
             $this->aiReview = ['error' => 'AI review failed: '.$e->getMessage()];
 
             return;
         }
 
         if (filled($this->aiReview['note'])) {
-            $this->reviewNote = $this->aiReview['note'];
+            $this->{$this->aiReviewNoteField()} = $this->aiReview['note'];
         }
 
-        activity()->performedOn($subject)->log("AI-reviewed {$subject->reference}: {$this->aiReview['verdict']}");
+        activity()->performedOn($subject)->log('AI-reviewed '.($subject->reference ?? $subject->name).": {$this->aiReview['verdict']}");
+    }
+
+    /** The component property the suggested note is copied into. */
+    protected function aiReviewNoteField(): string
+    {
+        return 'reviewNote';
     }
 }

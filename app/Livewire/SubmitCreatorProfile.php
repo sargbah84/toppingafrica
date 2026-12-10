@@ -7,10 +7,9 @@ namespace App\Livewire;
 use App\Livewire\Concerns\HasTurnstile;
 use App\Models\Creator;
 use App\Models\CreatorSocialLink;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\Features\SupportRedirects\Redirector;
 
 #[Layout('components.layouts.blog')]
 class SubmitCreatorProfile extends Component
@@ -18,12 +17,19 @@ class SubmitCreatorProfile extends Component
     use HasTurnstile;
 
     public string $name = '';
+
     public string $bio = '';
+
     public string $country = '';
+
     public string $category = '';
+
     public string $contactEmail = '';
+
     public array $socialLinks = [];
+
     public ?string $photoData = null;
+
     public ?string $photoName = null;
 
     protected array $categories = [
@@ -50,6 +56,7 @@ class SubmitCreatorProfile extends Component
 
         $this->name = auth()->user()->name;
         $this->contactEmail = auth()->user()->email;
+        $this->addSocialLink(); // at least one is required
     }
 
     public function addSocialLink(): void
@@ -71,16 +78,19 @@ class SubmitCreatorProfile extends Component
     {
         $this->validate([
             'name' => ['required', 'string', 'max:255', function ($attribute, $value, $fail) {
-                $slug = \Illuminate\Support\Str::slug($value);
+                $slug = Str::slug($value);
                 if ($slug && Creator::where('slug', $slug)->exists()) {
                     $fail('A creator profile with this name already exists. Please use a different name.');
                 }
             }],
             'bio' => 'required|string|max:1000',
-            'country' => 'required|string|in:' . implode(',', $this->africanCountries),
-            'category' => 'required|string|in:' . implode(',', $this->categories),
+            'country' => 'required|string|in:'.implode(',', $this->africanCountries),
+            'category' => 'required|string|in:'.implode(',', $this->categories),
             'contactEmail' => 'nullable|email|max:255',
-            'socialLinks' => 'array|max:6',
+            // User-submitted profiles need at least one social account (AI-discovered ones are exempt).
+            'socialLinks' => ['required', 'array', 'min:1', 'max:6', fn ($attribute, $value, $fail) => Creator::hasSocialMediaLink($value)
+                ? null
+                : $fail('Add at least one of your social media accounts (Instagram, TikTok, YouTube, X or Facebook).')],
             'socialLinks.*.platform' => 'required|string|in:instagram,tiktok,youtube,twitter,facebook,website',
             'socialLinks.*.url' => 'required|url|max:255',
             'socialLinks.*.handle' => 'nullable|string|max:100',
@@ -158,13 +168,13 @@ class SubmitCreatorProfile extends Component
             default => 'jpg',
         };
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'creator_photo_') . '.' . $extension;
+        $tmpPath = tempnam(sys_get_temp_dir(), 'creator_photo_').'.'.$extension;
         file_put_contents($tmpPath, $binary);
 
         try {
             $creator->clearMediaCollection('profile_image');
             $creator->addMedia($tmpPath)
-                ->usingFileName($this->photoName ?: ('photo.' . $extension))
+                ->usingFileName($this->photoName ?: ('photo.'.$extension))
                 ->toMediaCollection('profile_image');
         } finally {
             if (file_exists($tmpPath)) {

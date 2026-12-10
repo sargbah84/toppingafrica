@@ -100,7 +100,8 @@
                 </div>
 
                 {{-- Social Links --}}
-                <div x-data="{ links: {{ json_encode($creator->socialLinks->map(fn($l) => ['platform' => $l->platform, 'url' => $l->url, 'handle' => $l->handle ?? ''])->values()) }} }">
+                <div x-data="{ links: {{ json_encode($creator->socialLinks->map(fn($l) => ['platform' => $l->platform, 'url' => $l->url, 'handle' => $l->handle ?? ''])->values()) }} }"
+                     @if($creator->awaitingChanges()) x-init="if (links.length === 0) links.push({platform: 'instagram', url: '', handle: ''})" @endif>
                     <div class="flex items-center justify-between mb-2">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Social Links</label>
                         <button type="button" @click="links.push({platform: 'instagram', url: '', handle: ''})"
@@ -108,8 +109,12 @@
                             + Add link
                         </button>
                     </div>
+                    @if($creator->awaitingChanges())
+                        <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">Add at least one of your own social media accounts (not just a website).</p>
+                    @endif
+                    @error('social_links') <p class="mb-2 text-xs text-red-600">{{ $message }}</p> @enderror
                     <div class="space-y-2">
-                        <template x-for="(link, index) in links" :key="index">
+    <template x-for="(link, index) in links" :key="index">
                             <div class="flex items-center gap-2">
                                 <select x-model="link.platform" :name="'social_links[' + index + '][platform]'"
                                         class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary focus:ring-primary text-xs w-28">

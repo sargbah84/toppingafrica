@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Livewire\Admin\ManageCreators;
+use App\Livewire\SubmitCreatorProfile;
 use App\Mail\CreatorClaimInvite;
 use App\Mail\CreatorProfileLive;
 use App\Mail\CreatorProfileReviewMail;
 use App\Models\Creator;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -205,6 +207,14 @@ class ManageCreatorsTest extends TestCase
 
         $this->actingAs($owner)
             ->post(route('creators.claim.update-as-owner', $creator->id), ['bio' => 'Accra producer making Afrobeats.'])
+            ->assertSessionHasErrors('social_links');
+        $this->assertSame('changes_requested', $creator->fresh()->status);
+
+        $this->actingAs($owner)
+            ->post(route('creators.claim.update-as-owner', $creator->id), [
+                'bio' => 'Accra producer making Afrobeats.',
+                'social_links' => [['platform' => 'instagram', 'url' => 'https://instagram.com/adabeats']],
+            ])
             ->assertRedirect(route('dashboard'));
 
         $creator->refresh();
@@ -244,5 +254,65 @@ class ManageCreatorsTest extends TestCase
         Livewire::actingAs($this->staff())->test(ManageCreators::class)->call('openProfileDecision', $live->id)->assertForbidden();
         Livewire::actingAs($this->staff())->test(ManageCreators::class)->call('openProfileDecision', $generated->id)->assertForbidden();
         $this->assertNotNull($live->fresh());
+    }
+
+    public function test_ai_review_checks_the_profile_against_the_guidelines(): void
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => Http::response([
+            'content' => [['type' => 'tool_use', 'name' => 'submit_review', 'input' => [
+                'verdict' => 'decline', 'summary' => 'An information website, not a creator.', 'issues' => [], 'note' => 'We list creators, not websites.',
+            ]]],
+            'usage' => ['input_tokens' => 100, 'output_tokens' => 50],
+        ])]);
+        $owner = User::factory()->create();
+        $creator = $this->makeCreator(['name' => 'Status Check Site', 'user_id' => $owner->id, 'status' => 'pending']);
+
+        Livewire::actingAs($this->staff())
+            ->test(ManageCreators::class)
+            ->call('openProfileDecision', $creator->id)
+            ->call('runAiReview')
+            ->assertSet('profileNote', 'We list creators, not websites.')
+            ->assertSee('An information website, not a creator.');
+
+        Http::assertSent(fn ($request) => str_contains($request['system'], 'creator_businesses')
+            && $request['tools'][0]['input_schema']['properties']['verdict']['enum'] === ['approve', 'request_changes', 'decline']
+            && str_contains(json_encode($request['messages']), 'Status Check Site'));
+    }
+
+    public function test_approve_from_the_review_dialog(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->create();
+        $creator = $this->makeCreator(['name' => 'Ada Beats', 'user_id' => $owner->id, 'status' => 'pending']);
+
+        Livewire::actingAs($this->staff())
+            ->test(ManageCreators::class)
+            ->call('openProfileDecision', $creator->id)
+            ->call('approveFromDecision')
+            ->assertSet('decidingCreatorId', null);
+
+        $this->assertSame('published', $creator->fresh()->status);
+    }
+
+    public function test_submission_form_shows_the_guidelines(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('creators.submit'))
+            ->assertSee('Who we list')
+            ->assertSee('clearly shows the content or creative work they make');
+    }
+
+    public function test_user_submitted_profiles_need_a_social_media_link(): void
+    {
+        $user = User::factory()->create(['name' => 'Ada Beats']);
+        $base = fn () => Livewire::actingAs($user)->test(SubmitCreatorProfile::class)
+            ->set('name', 'Ada Beats')->set('bio', 'Accra producer.')->set('country', 'Ghana')->set('category', 'Music');
+
+        $base()->set('socialLinks', [])->call('submit')->assertHasErrors('socialLinks');
+        $base()->set('socialLinks', [['platform' => 'website', 'url' => 'https://ada.example', 'handle' => '']])->call('submit')->assertHasErrors('socialLinks');
+        $this->assertFalse($user->claimedCreators()->exists());
+
+        $base()->set('socialLinks', [['platform' => 'instagram', 'url' => 'https://instagram.com/adabeats', 'handle' => '']])->call('submit')->assertHasNoErrors();
+        $this->assertSame(1, $user->claimedCreators()->count());
     }
 }

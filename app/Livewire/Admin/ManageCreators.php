@@ -6,11 +6,13 @@ namespace App\Livewire\Admin;
 
 use App\Jobs\DiscoverCreatorsJob;
 use App\Jobs\RepullCreatorJob;
+use App\Livewire\Concerns\RunsAiReview;
 use App\Mail\CreatorClaimInvite;
 use App\Mail\CreatorProfileLive;
 use App\Mail\CreatorProfileReviewMail;
 use App\Models\Creator;
 use App\Models\CreatorCandidate;
+use App\Services\Blog\SubmissionReviewService;
 use App\Services\ClaudeBioService;
 use App\Services\CreatorAvatarService;
 use App\Services\CreatorDuplicateFinder;
@@ -31,6 +33,7 @@ use Spatie\Activitylog\Models\Activity;
 #[Layout('components.layouts.admin')]
 class ManageCreators extends Component
 {
+    use RunsAiReview;
     use WithPagination;
 
     #[Url]
@@ -737,6 +740,7 @@ class ManageCreators extends Component
 
         $this->decidingCreatorId = $creator->id;
         $this->profileNote = (string) $creator->review_note;
+        $this->aiReview = [];
         $this->previewingCreatorId = null;
         $this->resetValidation('profileNote');
     }
@@ -745,6 +749,27 @@ class ManageCreators extends Component
     {
         $this->decidingCreatorId = null;
         $this->profileNote = '';
+        $this->aiReview = [];
+    }
+
+    /** Checks the profile in the dialog against config('creator-profiles.policy') (see RunsAiReview). */
+    protected function performAiReview(SubmissionReviewService $reviewer): array
+    {
+        $creator = $this->decidableProfile((int) $this->decidingCreatorId)->load(['socialLinks', 'media']);
+
+        return [$creator, $reviewer->reviewCreatorProfile($creator)];
+    }
+
+    protected function aiReviewNoteField(): string
+    {
+        return 'profileNote';
+    }
+
+    public function approveFromDecision(): void
+    {
+        $id = (int) $this->decidingCreatorId;
+        $this->closeProfileDecision();
+        $this->approve($id);
     }
 
     /** Sends the profile back to its owner with a note; saving their edits resubmits it. */

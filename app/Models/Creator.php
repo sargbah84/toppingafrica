@@ -148,6 +148,16 @@ class Creator extends Model implements HasMedia
      * the public/creator-facing edit form. True if the user owns the
      * creator (linked via user_id) or holds the super-admin flag.
      */
+    /**
+     * Whether a list of submitted links ([platform, url] arrays) includes at least
+     * one social media account; a website alone doesn't count. Required for
+     * user-submitted profiles, not for ones our AI discovery creates.
+     */
+    public static function hasSocialMediaLink(iterable $links): bool
+    {
+        return collect($links)->contains(fn ($link) => filled($link['url'] ?? null) && ($link['platform'] ?? 'website') !== 'website');
+    }
+
     /** A user-submitted profile an editor sent back to its owner to edit. */
     public function awaitingChanges(): bool
     {

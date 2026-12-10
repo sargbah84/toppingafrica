@@ -101,6 +101,15 @@ class CreatorClaimController extends Controller
 
         $resubmitting = $creator->awaitingChanges();
 
+        // A user-submitted profile going back for review needs a social account, as on the submit form.
+        if ($resubmitting) {
+            $request->validate(['social_links' => ['required', function (string $attribute, mixed $value, \Closure $fail) {
+                if (! Creator::hasSocialMediaLink((array) $value)) {
+                    $fail('Add at least one of your social media accounts (Instagram, TikTok, YouTube, X or Facebook).');
+                }
+            }]], ['social_links.required' => 'Add at least one of your social media accounts (Instagram, TikTok, YouTube, X or Facebook).'], ['social_links' => 'social links']);
+        }
+
         $this->applyClaimUpdate($request, $creator);
 
         if ($resubmitting) {

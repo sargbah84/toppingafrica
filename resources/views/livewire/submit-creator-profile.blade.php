@@ -6,6 +6,32 @@
             <p class="text-gray-600 dark:text-gray-400 mt-2">Fill in your details below. Your profile will be reviewed by our team before going live.</p>
         </div>
 
+        {{-- Guidelines (config/creator-profiles.php) --}}
+        <div class="mb-6 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 p-5 text-sm">
+            <p class="font-semibold text-gray-900 dark:text-white">Topping Africa showcases creators. A business can be listed only if it is clearly a creator itself.</p>
+            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                    <p class="font-medium text-gray-900 dark:text-white mb-1">Who we list</p>
+                    <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400">
+                        @foreach(config('creator-profiles.listed') as $item)
+                            <li>{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+                <div>
+                    <p class="font-medium text-gray-900 dark:text-white mb-1">Who we don't list</p>
+                    <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400">
+                        @foreach(config('creator-profiles.not_listed') as $item)
+                            <li>{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+            <p class="mt-3 text-gray-600 dark:text-gray-400">
+                Have a business that isn't a creator? <a href="{{ template_url('promote') }}" class="text-primary hover:underline">See our promotion packages</a> instead.
+            </p>
+        </div>
+
         {{-- Form Card --}}
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 sm:p-8">
 
@@ -123,9 +149,11 @@
                 {{-- Social Links --}}
                 <div>
                     <div class="flex items-center justify-between mb-2">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Social Links</label>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Social Links <span class="text-red-500">*</span></label>
                         <button type="button" wire:click="addSocialLink" class="text-xs text-primary hover:text-primary-hover font-medium">+ Add link</button>
                     </div>
+                    <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">Add at least one of your own social media accounts (not just a website), so our team can see your work.</p>
+                    @error('socialLinks') <p class="mb-2 text-xs text-red-600">{{ $message }}</p> @enderror
                     <div class="space-y-2">
                         @foreach($socialLinks as $index => $link)
                             <div class="flex items-center gap-2" wire:key="social-{{ $index }}">

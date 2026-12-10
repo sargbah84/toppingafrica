@@ -6,6 +6,7 @@ namespace App\Services\Blog;
 
 use App\Http\Controllers\SponsoredArticleController;
 use App\Models\ContributorApplication;
+use App\Models\Creator;
 use App\Models\CreatorSubmission;
 use App\Models\PromotionRequest;
 use App\Services\AI\Concerns\TracksAiUsage;
@@ -18,8 +19,8 @@ use Spatie\MediaLibrary\HasMedia;
 
 /**
  * Asks Claude whether something sent in for editorial review meets the
- * matching policy: creator/contributor submissions, sponsored articles and
- * contributor applications. Advisory only: the editor decides.
+ * matching policy: creator/contributor submissions, sponsored articles,
+ * contributor applications and creator profiles. Advisory only: the editor decides.
  *
  * Every method returns ['verdict', 'summary', 'issues' => [['rule', 'severity', 'detail']], 'note'].
  */
@@ -136,6 +137,38 @@ PROMPT;
         ];
 
         return $this->run('contributor_application_review', $system, $text, [], $application->reference, ['approve', 'decline']);
+    }
+
+    public function reviewCreatorProfile(Creator $creator): array
+    {
+        $rules = $this->rules('creator-profiles.policy');
+
+        $system = <<<PROMPT
+You are an editorial assistant at Topping Africa, a showcase and directory of African creators. It is not a business listing or website directory. People submit their own creator profile; an editor reviews each one before it goes live. You help by checking it against our creator profile policy.
+
+Creator profile policy:
+{$rules}
+
+{$this->judging()}
+- The most important question is whether this is a creator. People and creative groups are creators. A business is a creator only if the profile explicitly shows the content or creative work it makes; a business that sells a product or service, or an information website, is a decline even if the profile is well written. If a business might be a creator but the profile does not make it explicit, ask for changes: say what to add (what content they make, links to it).
+- You cannot open the social links. Judge from the handles, URLs, name, bio and photo whether they look like the creator's own accounts.
+- The contact email is optional; do not flag a missing contact email or account details.
+- verdict: "approve" (a creator who fits), "request_changes" (a real creator whose profile needs fixing, e.g. a sales-pitch bio, missing or wrong photo, links that aren't theirs), "decline" (not a creator, e.g. a business or website, or outside the policy).
+- note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) saying exactly what to change, or why we can't list it. For a business, mention they can look at our promotion packages instead. Otherwise leave it empty.
+PROMPT;
+
+        $links = $creator->socialLinks->map(fn ($link) => "- {$link->platform}: {$link->url}".($link->handle ? " (@{$link->handle})" : ''))->implode("\n") ?: '(none)';
+
+        $text = [
+            'Name: '.$creator->name,
+            'Category: '.($creator->category ?: '(none)').' · Country: '.($creator->country ?: '(none)'),
+            "Bio:\n".$creator->bio,
+            "Social links:\n{$links}",
+            'Contact email: '.($creator->contact_email ?: '(none)'),
+            'Submitted by account: '.($creator->user ? "{$creator->user->name} <{$creator->user->email}>" : '(none)'),
+        ];
+
+        return $this->run('creator_profile_review', $system, $text, $this->imageUrls($creator, 'profile_image'), "creator #{$creator->id}", ['approve', 'request_changes', 'decline']);
     }
 
     /**
