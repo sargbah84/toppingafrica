@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -49,6 +48,7 @@ class Creator extends Model implements HasMedia
     protected $casts = [
         'claim_token_expires_at' => 'datetime',
         'claimed_at' => 'datetime',
+        'reviewed_at' => 'datetime',
         'pending_claim_edit' => 'boolean',
         'is_rising' => 'boolean',
         'is_trending' => 'boolean',
@@ -67,7 +67,7 @@ class Creator extends Model implements HasMedia
                 $count = 1;
 
                 while (static::where('slug', $slug)->exists()) {
-                    $slug = $original . '-' . $count++;
+                    $slug = $original.'-'.$count++;
                 }
 
                 $creator->slug = $slug;
@@ -148,6 +148,18 @@ class Creator extends Model implements HasMedia
      * the public/creator-facing edit form. True if the user owns the
      * creator (linked via user_id) or holds the super-admin flag.
      */
+    /** A user-submitted profile an editor sent back to its owner to edit. */
+    public function awaitingChanges(): bool
+    {
+        return $this->status === 'changes_requested';
+    }
+
+    /** A user-submitted profile back in the queue after the owner made requested changes. */
+    public function isResubmission(): bool
+    {
+        return $this->status === 'pending' && $this->reviewed_at !== null;
+    }
+
     public function canBeEditedBy(?User $user): bool
     {
         if (! $user) {
@@ -199,7 +211,7 @@ class Creator extends Model implements HasMedia
 
     public function getPublicUrlAttribute(): string
     {
-        return '/creators/' . $this->slug;
+        return '/creators/'.$this->slug;
     }
 
     public function scopePublished(Builder $query): Builder

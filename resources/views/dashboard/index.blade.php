@@ -104,6 +104,28 @@
 
             @else
 
+                @if($profileInReview)
+                    <div @class([
+                        'rounded-xl border p-5 mb-6',
+                        'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800' => $profileInReview->awaitingChanges(),
+                        'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700' => ! $profileInReview->awaitingChanges(),
+                    ])>
+                        <h3 class="font-bold text-gray-900 dark:text-white">Your creator profile: {{ $profileInReview->name }}</h3>
+                        @if($profileInReview->awaitingChanges())
+                            <p class="text-sm text-amber-800 dark:text-amber-200 mt-1">Our team asked for a few changes before we can publish it.</p>
+                            @if(filled($profileInReview->review_note))
+                                <p class="text-sm text-amber-800 dark:text-amber-200 mt-2 whitespace-pre-line"><span class="font-semibold">What to change:</span> {{ $profileInReview->review_note }}</p>
+                            @endif
+                            <a href="{{ route('creators.claim.edit-as-owner', $profileInReview->id) }}"
+                               class="inline-flex items-center mt-3 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition-colors">
+                                Edit and resubmit
+                            </a>
+                        @else
+                            <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">In review. We'll email you when it's live.</p>
+                        @endif
+                    </div>
+                @endif
+
                 {{-- Submit creator profile CTA --}}
                 @unless(auth()->user()->claimedCreators()->exists())
                     @php $isVerified = auth()->user()->hasVerifiedEmail(); @endphp

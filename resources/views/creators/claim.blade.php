@@ -12,6 +12,14 @@
                 Hi {{ $creator->name }}! Update your profile below. Changes go live immediately and our team may review them.
             </p>
 
+            @if($creator->awaitingChanges() && filled($creator->review_note))
+                <div class="mb-5 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4">
+                    <p class="text-sm font-semibold text-amber-800 dark:text-amber-200 mb-1">What our team asked you to change</p>
+                    <p class="text-sm text-amber-800 dark:text-amber-200 whitespace-pre-line">{{ $creator->review_note }}</p>
+                    <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">Saving sends your profile back to our team for review.</p>
+                </div>
+            @endif
+
             @if(session('success'))
                 <div class="mb-5 rounded-md bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-4">
                     <p class="text-sm text-green-700 dark:text-green-300">{{ session('success') }}</p>

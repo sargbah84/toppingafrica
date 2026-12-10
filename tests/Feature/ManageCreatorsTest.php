@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Livewire\Admin\ManageCreators;
 use App\Mail\CreatorClaimInvite;
 use App\Mail\CreatorProfileLive;
+use App\Mail\CreatorProfileReviewMail;
 use App\Models\Creator;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -174,5 +175,74 @@ class ManageCreatorsTest extends TestCase
 
         (new CreatorClaimInvite($creator))->assertSeeInHtml("You've requested to claim", false);
         (new CreatorClaimInvite($creator, true))->assertSeeInHtml('Someone who knows you');
+    }
+
+    public function test_request_changes_then_owner_resubmits_and_it_can_be_approved(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->create(['email' => 'ada@example.com']);
+        $owner->syncRoles(['regular']);
+        $creator = $this->makeCreator(['name' => 'Ada Beats', 'user_id' => $owner->id, 'status' => 'pending']);
+        $staff = $this->staff();
+
+        Livewire::actingAs($staff)
+            ->test(ManageCreators::class)
+            ->call('openProfileDecision', $creator->id)
+            ->call('requestProfileChanges')
+            ->assertHasErrors('profileNote')
+            ->set('profileNote', 'Please add a clear photo of yourself.')
+            ->call('requestProfileChanges');
+
+        $creator->refresh();
+        $this->assertSame('changes_requested', $creator->status);
+        Mail::assertSent(CreatorProfileReviewMail::class, fn ($m) => $m->type === 'changes'
+            && $m->hasTo('ada@example.com')
+            && str_contains($m->render(), 'Please add a clear photo of yourself.')
+            && str_contains($m->render(), route('creators.claim.edit-as-owner', $creator->id)));
+
+        $this->actingAs($owner)->get('/dashboard')->assertSee('Please add a clear photo of yourself.')->assertSee('Edit and resubmit');
+        $this->actingAs($owner)->get(route('creators.claim.edit-as-owner', $creator->id))->assertSee('What our team asked you to change');
+
+        $this->actingAs($owner)
+            ->post(route('creators.claim.update-as-owner', $creator->id), ['bio' => 'Accra producer making Afrobeats.'])
+            ->assertRedirect(route('dashboard'));
+
+        $creator->refresh();
+        $this->assertSame('pending', $creator->status);
+        $this->assertFalse((bool) $creator->pending_claim_edit);
+        $this->assertTrue($creator->isResubmission());
+
+        Livewire::actingAs($staff)->test(ManageCreators::class)->set('filter', 'pending')->assertSee('Resubmitted')->call('approve', $creator->id);
+        $this->assertSame('published', $creator->fresh()->status);
+    }
+
+    public function test_reject_emails_the_owner_and_frees_the_name(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->create(['email' => 'ada@example.com']);
+        $creator = $this->makeCreator(['name' => 'Ada Beats', 'user_id' => $owner->id, 'status' => 'pending']);
+
+        Livewire::actingAs($this->staff())
+            ->test(ManageCreators::class)
+            ->call('openProfileDecision', $creator->id)
+            ->set('profileNote', 'We only feature creators with an active audience.')
+            ->call('rejectProfile');
+
+        $this->assertNull(Creator::find($creator->id));
+        $this->assertFalse($owner->claimedCreators()->exists(), 'owner can submit a new profile');
+        Mail::assertSent(CreatorProfileReviewMail::class, fn ($m) => $m->type === 'rejected'
+            && $m->hasTo('ada@example.com')
+            && str_contains($m->render(), 'We only feature creators with an active audience.'));
+    }
+
+    public function test_only_unpublished_user_submitted_profiles_can_be_rejected(): void
+    {
+        $owner = User::factory()->create();
+        $live = $this->makeCreator(['name' => 'Live One', 'user_id' => $owner->id, 'status' => 'published']);
+        $generated = $this->makeCreator(['name' => 'Generated One', 'status' => 'pending']);
+
+        Livewire::actingAs($this->staff())->test(ManageCreators::class)->call('openProfileDecision', $live->id)->assertForbidden();
+        Livewire::actingAs($this->staff())->test(ManageCreators::class)->call('openProfileDecision', $generated->id)->assertForbidden();
+        $this->assertNotNull($live->fresh());
     }
 }

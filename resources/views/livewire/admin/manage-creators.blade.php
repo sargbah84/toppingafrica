@@ -167,14 +167,15 @@
                                 $statusClasses = match($creator->status) {
                                     'published' => 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
                                     'claimed' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+                                    'changes_requested' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
                                     default => 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
                                 };
                             @endphp
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {{ $statusClasses }}">
-                                {{ ucfirst($creator->status) }}
+                                {{ \Illuminate\Support\Str::headline($creator->status) }}
                             </span>
-                            @if($creator->status === 'pending' && $creator->user_id)
-                                <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">User submitted</span>
+                            @if(in_array($creator->status, ['pending', 'changes_requested'], true) && $creator->user_id)
+                                <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">{{ $creator->isResubmission() ? 'Resubmitted' : 'User submitted' }}</span>
                             @endif
                             @if($creator->pending_claim_edit)
                                 <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
@@ -188,11 +189,17 @@
                                         class="p-1.5 rounded text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700">
                                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
                                 </button>
-                                @if($creator->status === 'pending')
+                                @if(in_array($creator->status, ['pending', 'changes_requested'], true))
                                     <button type="button" wire:click="approve({{ $creator->id }})" title="Approve" aria-label="Approve {{ $creator->name }}"
                                             class="p-1.5 rounded text-green-600 hover:text-green-800 hover:bg-green-50 dark:text-green-400 dark:hover:text-green-300 dark:hover:bg-green-900/20">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
                                     </button>
+                                    @if($creator->user_id)
+                                        <button type="button" wire:click="openProfileDecision({{ $creator->id }})" title="Request changes or reject" aria-label="Request changes or reject {{ $creator->name }}"
+                                                class="p-1.5 rounded text-orange-600 hover:text-orange-800 hover:bg-orange-50 dark:text-orange-400 dark:hover:text-orange-300 dark:hover:bg-orange-900/20">
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/></svg>
+                                        </button>
+                                    @endif
                                 @elseif(in_array($creator->status, ['published', 'claimed']))
                                     <button type="button" title="Unpublish" aria-label="Unpublish {{ $creator->name }}"
                                             @click="window.tcModal.confirm(@js('Unpublish '.$creator->name.'? The profile will be hidden from the site and moved back to pending.'), {variant:'warning', confirmText:'Unpublish'}).then(ok => ok && $wire.unpublish({{ $creator->id }}))"
@@ -981,7 +988,7 @@
                                         'published' => 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
                                         'claimed' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
                                         default => 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-                                    } }}">{{ ucfirst($previewCreator->status) }}</span>
+                                    } }}">{{ \Illuminate\Support\Str::headline($previewCreator->status) }}</span>
                                     @if($previewCreator->category)
                                         <span class="text-gray-500 dark:text-gray-400">{{ $previewCreator->category }}</span>
                                     @endif
@@ -1090,7 +1097,11 @@
                             @endif
                         </div>
                         <div class="flex items-center gap-2">
-                            @if($previewCreator->status === 'pending')
+                            @if(in_array($previewCreator->status, ['pending', 'changes_requested'], true))
+                                @if($previewCreator->user_id)
+                                    <button type="button" wire:click="openProfileDecision({{ $previewCreator->id }})"
+                                            class="px-3 py-1.5 text-xs font-semibold text-orange-800 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 rounded hover:bg-orange-200 dark:hover:bg-orange-900/50">Request changes / Reject</button>
+                                @endif
                                 <button type="button" wire:click="approve({{ $previewCreator->id }})"
                                         class="px-3 py-1.5 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700">Approve</button>
                             @elseif(in_array($previewCreator->status, ['published', 'claimed']))
@@ -1101,6 +1112,44 @@
                             <button type="button" wire:click="edit({{ $previewCreator->id }})"
                                     class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded hover:bg-indigo-700">Edit</button>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Request changes / reject a user-submitted profile --}}
+    @if($decidingCreator)
+        <div class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="decision-modal-title">
+            <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/80" wire:click="closeProfileDecision"></div>
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-lg rounded-lg bg-white dark:bg-gray-800 shadow-xl text-left">
+                    <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                        <h3 id="decision-modal-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ $decidingCreator->name }}</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Submitted by {{ $decidingCreator->user?->name }} · {{ $decidingCreator->user?->email }}</p>
+                    </div>
+                    <div class="px-6 py-4 space-y-3 text-sm">
+                        @if($decidingCreator->awaitingChanges())
+                            <p class="rounded-md bg-orange-50 dark:bg-orange-900/20 p-3 text-orange-800 dark:text-orange-300">Already waiting for the creator to make changes. Sending again replaces the note and emails them again.</p>
+                        @endif
+                        <label for="profile-note" class="block font-medium text-gray-700 dark:text-gray-300">Note to the creator</label>
+                        <textarea id="profile-note" wire:model="profileNote" rows="5" maxlength="2000"
+                                  placeholder="e.g. Please add a clear photo of yourself and links to your main social accounts."
+                                  class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
+                        @error('profileNote') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            <strong>Request changes</strong> emails the note with a link to edit their bio, photo and social links; saving sends it back here.
+                            <strong>Reject</strong> emails the note and deletes the profile, so they can submit a new one.
+                        </p>
+                    </div>
+                    <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex flex-wrap justify-end gap-2">
+                        <button type="button" wire:click="closeProfileDecision"
+                                class="px-3 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600">Cancel</button>
+                        <button type="button" wire:loading.attr="disabled"
+                                @click="window.tcModal.confirm(@js('Reject '.$decidingCreator->name.'? The creator is emailed and the profile is deleted.'), {variant:'danger', confirmText:'Reject'}).then(ok => ok && $wire.rejectProfile())"
+                                class="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-60">Reject</button>
+                        <button type="button" wire:click="requestProfileChanges" wire:loading.attr="disabled"
+                                class="px-3 py-1.5 text-xs font-semibold text-white bg-orange-600 rounded hover:bg-orange-700 disabled:opacity-60">{{ $decidingCreator->awaitingChanges() ? 'Send note again' : 'Request changes' }}</button>
                     </div>
                 </div>
             </div>

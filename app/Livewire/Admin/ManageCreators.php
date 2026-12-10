@@ -8,16 +8,17 @@ use App\Jobs\DiscoverCreatorsJob;
 use App\Jobs\RepullCreatorJob;
 use App\Mail\CreatorClaimInvite;
 use App\Mail\CreatorProfileLive;
+use App\Mail\CreatorProfileReviewMail;
 use App\Models\Creator;
 use App\Models\CreatorCandidate;
-use App\Services\CreatorDuplicateFinder;
 use App\Services\ClaudeBioService;
 use App\Services\CreatorAvatarService;
+use App\Services\CreatorDuplicateFinder;
 use App\Services\CreatorSocialLinkBuilder;
 use App\Services\PerplexityService;
-use Illuminate\Bus\Batch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -25,6 +26,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Spatie\Activitylog\Models\Activity;
 
 #[Layout('components.layouts.admin')]
 class ManageCreators extends Component
@@ -48,82 +50,131 @@ class ManageCreators extends Component
 
     // Edit modal state
     public bool $showEditModal = false;
+
     public ?int $editingCreatorId = null;
+
     public string $editName = '';
+
     public string $editBio = '';
+
     public string $editCountry = '';
+
     public string $editCategory = '';
+
     public string $editContactEmail = '';
+
     // Base64 data URL of the chosen photo (Livewire temp uploads are unreliable on Windows/Laragon)
     public ?string $editPhotoData = null;
+
     public ?string $editPhotoName = null;
+
     public string $editBadge = ''; // '', 'rising', 'trending', 'featured'
+
     public array $editSocialLinks = [];
 
     // Google Images (Serper) picker state — inline within the edit modal so
     // staff can grab a fresh avatar without leaving the form.
     public bool $showAvatarPicker = false;
+
     public string $avatarSearchQuery = '';
+
     public array $avatarCandidates = [];
+
     public bool $avatarSearching = false;
+
     public string $avatarPickerError = '';
 
     // Read-only display of AI-estimated follower data (not editable in the modal,
     // but refreshed when the admin clicks "Re-pull AI Data" inside the modal).
     public ?int $editFollowerCount = null;
+
     public ?string $editFollowerPlatform = null;
 
     // Preview modal state — read-only look at a profile, incl. pending ones
     public ?int $previewingCreatorId = null;
 
+    // Request changes / reject modal for a user-submitted profile
+    public ?int $decidingCreatorId = null;
+
+    public string $profileNote = '';
+
     // Review modal state — for the Pending Edits tab
     public bool $showReviewModal = false;
+
     public ?int $reviewingCreatorId = null;
+
     public ?string $reviewingCreatorName = null;
 
     // Generate modal state
     public bool $showGenerateModal = false;
+
     public array $generateNiches = [];
+
     public array $generateCountries = [];
+
     public bool $useQueue = true;
 
     // Synchronous run state
     public bool $generating = false;
+
     public string $generateStatus = '';
+
     public int $generatedCount = 0;
+
     public int $skippedCount = 0;
+
     public int $generateProgress = 0;
+
     public int $generateTotal = 0;
 
     // Queued run state
     public ?string $generateBatchId = null;
+
     public int $generateBatchTotal = 0;
+
     public int $generateBatchPending = 0;
+
     public int $generateBatchFailed = 0;
+
     public bool $generateBatchFinished = false;
+
     public int $generateCreatorsBefore = 0;
 
     // Add Creator (by search) modal state
     public bool $showAddModal = false;
+
     public string $addSearchQuery = '';
+
     public array $addCandidates = [];
+
     public array $addSelected = [];
+
     public string $addStatus = '';
+
     public int $addSavedCount = 0;
+
     public int $addSkippedCount = 0;
+
     public bool $addSearched = false;
 
     // Manual entry fallback (shown when AI can't find the creator)
     public bool $showManualForm = false;
+
     public string $manualName = '';
+
     public string $manualCountry = '';
+
     public string $manualCategory = '';
+
     public string $manualContactEmail = '';
+
     public string $manualBio = '';
+
     public array $manualSocialLinks = [];
 
     // Bulk actions
     public array $selected = [];
+
     public bool $selectAll = false;
 
     protected array $categories = [
@@ -247,7 +298,7 @@ class ManageCreators extends Component
         $this->validate([
             'manualName' => 'required|string|max:255',
             'manualCountry' => 'required|string|max:100',
-            'manualCategory' => 'required|string|in:' . implode(',', $this->categories),
+            'manualCategory' => 'required|string|in:'.implode(',', $this->categories),
             'manualContactEmail' => 'nullable|email|max:255',
             'manualBio' => 'required|string|min:10',
             'manualSocialLinks.*.platform' => 'required|in:instagram,tiktok,youtube,twitter,facebook,website',
@@ -270,6 +321,7 @@ class ManageCreators extends Component
 
         if (Creator::where('name', $name)->orWhere('slug', $slug)->exists()) {
             $this->addStatus = "A creator named \"{$name}\" already exists.";
+
             return;
         }
 
@@ -280,7 +332,7 @@ class ManageCreators extends Component
             'bio' => trim($this->manualBio),
             'country' => $country,
             'category' => $this->manualCategory,
-            'contact_email' => \App\Jobs\DiscoverCreatorsJob::normalizeContactEmail($this->manualContactEmail ?: null),
+            'contact_email' => DiscoverCreatorsJob::normalizeContactEmail($this->manualContactEmail ?: null),
             'status' => 'pending',
         ]);
 
@@ -345,8 +397,8 @@ class ManageCreators extends Component
                 'category' => $r['category'] ?? null,
                 'bio_summary' => $r['bio_summary'] ?? null,
                 'contact_email' => $r['contact_email'] ?? null,
-                'follower_count' => \App\Jobs\DiscoverCreatorsJob::normalizeFollowerCount($r['estimated_follower_count'] ?? null),
-                'follower_platform' => \App\Jobs\DiscoverCreatorsJob::normalizeFollowerPlatform($r['follower_platform'] ?? null),
+                'follower_count' => DiscoverCreatorsJob::normalizeFollowerCount($r['estimated_follower_count'] ?? null),
+                'follower_platform' => DiscoverCreatorsJob::normalizeFollowerPlatform($r['follower_platform'] ?? null),
                 'instagram_handle' => $r['instagram_handle'] ?? null,
                 'tiktok_handle' => $r['tiktok_handle'] ?? null,
                 'youtube_channel_url' => $r['youtube_channel_url'] ?? null,
@@ -372,6 +424,7 @@ class ManageCreators extends Component
     ): void {
         if (empty($this->addSelected)) {
             $this->addStatus = 'Select at least one profile to save.';
+
             return;
         }
 
@@ -390,6 +443,7 @@ class ManageCreators extends Component
 
             if (Creator::where('name', $name)->orWhere('slug', $slug)->exists()) {
                 $skipped++;
+
                 continue;
             }
 
@@ -402,7 +456,7 @@ class ManageCreators extends Component
                 'bio' => $bio,
                 'country' => $country,
                 'category' => $candidate['category'] ?? ($raw['category'] ?? ''),
-                'contact_email' => \App\Jobs\DiscoverCreatorsJob::normalizeContactEmail($raw['contact_email'] ?? null),
+                'contact_email' => DiscoverCreatorsJob::normalizeContactEmail($raw['contact_email'] ?? null),
                 'status' => 'pending',
                 'follower_count' => $candidate['follower_count'],
                 'follower_platform' => $candidate['follower_platform'],
@@ -499,7 +553,7 @@ class ManageCreators extends Component
         }
 
         $batch = Bus::batch($jobs)
-            ->name('Discover creators: ' . count($this->generateNiches) . ' niche(s) x ' . count($this->generateCountries) . ' country/countries')
+            ->name('Discover creators: '.count($this->generateNiches).' niche(s) x '.count($this->generateCountries).' country/countries')
             ->allowFailures()
             ->dispatch();
 
@@ -563,10 +617,10 @@ class ManageCreators extends Component
                     'bio' => $bio,
                     'country' => $country,
                     'category' => $creatorData['category'] ?? $combo['niche'],
-                    'contact_email' => \App\Jobs\DiscoverCreatorsJob::normalizeContactEmail($creatorData['contact_email'] ?? null),
+                    'contact_email' => DiscoverCreatorsJob::normalizeContactEmail($creatorData['contact_email'] ?? null),
                     'status' => 'pending',
-                    'follower_count' => \App\Jobs\DiscoverCreatorsJob::normalizeFollowerCount($creatorData['estimated_follower_count'] ?? null),
-                    'follower_platform' => \App\Jobs\DiscoverCreatorsJob::normalizeFollowerPlatform($creatorData['follower_platform'] ?? null),
+                    'follower_count' => DiscoverCreatorsJob::normalizeFollowerCount($creatorData['estimated_follower_count'] ?? null),
+                    'follower_platform' => DiscoverCreatorsJob::normalizeFollowerPlatform($creatorData['follower_platform'] ?? null),
                 ]);
 
                 $imageMeta = $avatar->fetchAndAttach($creator, $country);
@@ -661,7 +715,7 @@ class ManageCreators extends Component
         $creator = Creator::findOrFail($id);
 
         // A double-click or stale tab must not email the creator twice.
-        if ($creator->status !== 'pending') {
+        if (! in_array($creator->status, ['pending', 'changes_requested'], true)) {
             return;
         }
 
@@ -676,6 +730,84 @@ class ManageCreators extends Component
      * owner only held the 'creator' role because of this profile, they are
      * demoted back to 'regular' (single-role rule: syncRoles, never assign).
      */
+    /** Opens the request-changes / reject dialog for a user-submitted profile. */
+    public function openProfileDecision(int $id): void
+    {
+        $creator = $this->decidableProfile($id);
+
+        $this->decidingCreatorId = $creator->id;
+        $this->profileNote = (string) $creator->review_note;
+        $this->previewingCreatorId = null;
+        $this->resetValidation('profileNote');
+    }
+
+    public function closeProfileDecision(): void
+    {
+        $this->decidingCreatorId = null;
+        $this->profileNote = '';
+    }
+
+    /** Sends the profile back to its owner with a note; saving their edits resubmits it. */
+    public function requestProfileChanges(): void
+    {
+        $this->validate(
+            ['profileNote' => ['required', 'string', 'max:2000']],
+            ['profileNote.required' => 'Write a note telling the creator what to change.'],
+        );
+
+        $creator = $this->decidableProfile((int) $this->decidingCreatorId);
+
+        $creator->forceFill([
+            'status' => 'changes_requested',
+            'review_note' => $this->profileNote,
+            'reviewed_at' => now(),
+        ])->save();
+
+        activity()->performedOn($creator)->log("Requested changes to creator profile {$creator->name}");
+        $this->sendProfileReviewMail($creator->user->email, CreatorProfileReviewMail::forCreator($creator, 'changes'), 'Changes requested.');
+        $this->closeProfileDecision();
+    }
+
+    /** Emails the owner the note, then deletes the profile so they can submit a new one. */
+    public function rejectProfile(): void
+    {
+        $this->validate(['profileNote' => ['nullable', 'string', 'max:2000']]);
+
+        $creator = $this->decidableProfile((int) $this->decidingCreatorId);
+        $creator->review_note = $this->profileNote ?: null;
+        $mail = CreatorProfileReviewMail::forCreator($creator, 'rejected');
+        $email = $creator->user->email;
+        $name = $creator->name;
+
+        activity()->performedOn($creator)->log("Rejected creator profile {$name}".($this->profileNote ? ": {$this->profileNote}" : ''));
+        $creator->socialLinks()->delete();
+        $creator->delete();
+
+        $this->sendProfileReviewMail($email, $mail, "{$name} rejected and removed.");
+        $this->closeProfileDecision();
+    }
+
+    /** A user-submitted profile that hasn't been published yet. */
+    private function decidableProfile(int $id): Creator
+    {
+        $creator = Creator::with('user')->findOrFail($id);
+
+        abort_unless($creator->user && in_array($creator->status, ['pending', 'changes_requested'], true), 403);
+
+        return $creator;
+    }
+
+    private function sendProfileReviewMail(string $email, CreatorProfileReviewMail $mail, string $done): void
+    {
+        try {
+            Mail::to($email)->send($mail);
+            session()->flash('success', "{$done} The creator was emailed.");
+        } catch (\Throwable $e) {
+            Log::error('Creator profile review email failed', ['email' => $email, 'error' => $e->getMessage()]);
+            session()->flash('error', "{$done} But the email to the creator failed to send.");
+        }
+    }
+
     public function unpublish(int $id): void
     {
         $creator = Creator::findOrFail($id);
@@ -725,7 +857,7 @@ class ManageCreators extends Component
 
     public function bulkApprove(): void
     {
-        $creators = Creator::whereIn('id', $this->selected)->where('status', 'pending')->get();
+        $creators = Creator::whereIn('id', $this->selected)->whereIn('status', ['pending', 'changes_requested'])->get();
 
         foreach ($creators as $creator) {
             $this->publishCreator($creator);
@@ -799,7 +931,7 @@ class ManageCreators extends Component
      */
     public function rollbackActivity(int $activityId): void
     {
-        $activity = \Spatie\Activitylog\Models\Activity::query()
+        $activity = Activity::query()
             ->where('id', $activityId)
             ->where('subject_type', Creator::class)
             ->firstOrFail();
@@ -811,6 +943,7 @@ class ManageCreators extends Component
 
         if (empty($oldValues)) {
             session()->flash('error', 'Nothing to roll back — this entry has no recorded "old" values.');
+
             return;
         }
 
@@ -822,12 +955,13 @@ class ManageCreators extends Component
 
         if (empty($rollbackable)) {
             session()->flash('error', 'Nothing rollbackable in this entry.');
+
             return;
         }
 
         $creator->update($rollbackable);
 
-        session()->flash('success', "Rolled back " . count($rollbackable) . " field(s) on {$creator->name}.");
+        session()->flash('success', 'Rolled back '.count($rollbackable)." field(s) on {$creator->name}.");
     }
 
     /**
@@ -853,7 +987,7 @@ class ManageCreators extends Component
             return collect();
         }
 
-        return \Spatie\Activitylog\Models\Activity::query()
+        return Activity::query()
             ->where('subject_type', Creator::class)
             ->where('subject_id', $this->reviewingCreatorId)
             ->where('description', 'like', 'Creator updated%')
@@ -1021,13 +1155,13 @@ class ManageCreators extends Component
             default => 'jpg',
         };
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'creator_photo_') . '.' . $extension;
+        $tmpPath = tempnam(sys_get_temp_dir(), 'creator_photo_').'.'.$extension;
         file_put_contents($tmpPath, $binary);
 
         try {
             $creator->clearMediaCollection('profile_image');
             $creator->addMedia($tmpPath)
-                ->usingFileName($this->editPhotoName ?: ('photo.' . $extension))
+                ->usingFileName($this->editPhotoName ?: ('photo.'.$extension))
                 ->toMediaCollection('profile_image');
         } finally {
             if (file_exists($tmpPath)) {
@@ -1089,7 +1223,7 @@ class ManageCreators extends Component
         // Only overwrite the existing email if the AI returned a syntactically
         // valid one — garbage in the field (e.g. "example.com") would
         // otherwise clobber a previously-valid value.
-        $newEmail = \App\Jobs\DiscoverCreatorsJob::normalizeContactEmail($match['contact_email'] ?? null);
+        $newEmail = DiscoverCreatorsJob::normalizeContactEmail($match['contact_email'] ?? null);
         if ($newEmail !== null) {
             $this->editContactEmail = $newEmail;
         }
@@ -1153,8 +1287,8 @@ class ManageCreators extends Component
                 ]);
             }
 
-            $newFollowerCount = \App\Jobs\DiscoverCreatorsJob::normalizeFollowerCount($match['estimated_follower_count'] ?? null);
-            $newFollowerPlatform = \App\Jobs\DiscoverCreatorsJob::normalizeFollowerPlatform($match['follower_platform'] ?? null);
+            $newFollowerCount = DiscoverCreatorsJob::normalizeFollowerCount($match['estimated_follower_count'] ?? null);
+            $newFollowerPlatform = DiscoverCreatorsJob::normalizeFollowerPlatform($match['follower_platform'] ?? null);
 
             if ($newFollowerCount !== null) {
                 $creator->update([
@@ -1166,7 +1300,7 @@ class ManageCreators extends Component
             }
         }
 
-        session()->flash('success', "Form refreshed with new AI data. Review and click Save Changes to apply.");
+        session()->flash('success', 'Form refreshed with new AI data. Review and click Save Changes to apply.');
     }
 
     public function repullCreator(
@@ -1193,9 +1327,9 @@ class ManageCreators extends Component
 
         $bio = $claude->generateBio($match);
 
-        $newFollowerCount = \App\Jobs\DiscoverCreatorsJob::normalizeFollowerCount($match['estimated_follower_count'] ?? null);
-        $newFollowerPlatform = \App\Jobs\DiscoverCreatorsJob::normalizeFollowerPlatform($match['follower_platform'] ?? null);
-        $newContactEmail = \App\Jobs\DiscoverCreatorsJob::normalizeContactEmail($match['contact_email'] ?? null);
+        $newFollowerCount = DiscoverCreatorsJob::normalizeFollowerCount($match['estimated_follower_count'] ?? null);
+        $newFollowerPlatform = DiscoverCreatorsJob::normalizeFollowerPlatform($match['follower_platform'] ?? null);
+        $newContactEmail = DiscoverCreatorsJob::normalizeContactEmail($match['contact_email'] ?? null);
 
         $creator->update([
             'bio' => $bio,
@@ -1237,7 +1371,7 @@ class ManageCreators extends Component
         $this->showAvatarPicker = true;
         $this->avatarCandidates = [];
         $this->avatarPickerError = '';
-        $this->avatarSearchQuery = trim($this->editName . ' ' . $this->editCountry);
+        $this->avatarSearchQuery = trim($this->editName.' '.$this->editCountry);
     }
 
     public function closeAvatarPicker(): void
@@ -1296,7 +1430,7 @@ class ManageCreators extends Component
         } catch (\Throwable $e) {
             // Surface the real reason so staff aren't stuck guessing on prod
             // (where LOG_LEVEL=error means Log::warning is silently dropped).
-            $this->avatarPickerError = 'Failed to download: ' . $e->getMessage();
+            $this->avatarPickerError = 'Failed to download: '.$e->getMessage();
             \Log::error('Avatar picker download failed', [
                 'creator_id' => $creator->id,
                 'url' => $candidate['url'],
@@ -1309,7 +1443,7 @@ class ManageCreators extends Component
         // The Spatie attachment already populated the profile_image collection;
         // persist the attribution/license alongside it so the credit is preserved.
         $creator->update([
-            'profile_image_attribution' => 'Google Images (' . parse_url($candidate['url'], PHP_URL_HOST) . ')',
+            'profile_image_attribution' => 'Google Images ('.parse_url($candidate['url'], PHP_URL_HOST).')',
             'profile_image_license' => null,
         ]);
 
@@ -1357,7 +1491,7 @@ class ManageCreators extends Component
         }
 
         $query = match ($this->filter) {
-            'pending' => $query->where('status', 'pending'),
+            'pending' => $query->whereIn('status', ['pending', 'changes_requested']),
             'published' => $query->where('status', 'published'),
             'claimed' => $query->where('status', 'claimed'),
             'pending_edits' => $query->where('pending_claim_edit', true),
@@ -1373,6 +1507,7 @@ class ManageCreators extends Component
     {
         return view('livewire.admin.manage-creators', [
             'creators' => $this->getCreators(),
+            'decidingCreator' => $this->decidingCreatorId ? Creator::with('user')->find($this->decidingCreatorId) : null,
             'categories' => $this->categories,
             'africanCountries' => $this->africanCountries,
             'availableCountries' => Creator::query()
@@ -1384,7 +1519,7 @@ class ManageCreators extends Component
                 ->all(),
             'counts' => [
                 'all' => Creator::count(),
-                'pending' => Creator::where('status', 'pending')->count(),
+                'pending' => Creator::whereIn('status', ['pending', 'changes_requested'])->count(),
                 'published' => Creator::where('status', 'published')->count(),
                 'claimed' => Creator::where('status', 'claimed')->count(),
                 'pending_edits' => Creator::where('pending_claim_edit', true)->count(),
@@ -1424,6 +1559,7 @@ class ManageCreators extends Component
                 'creator_id' => $creator->id,
                 'email' => $creator->contact_email,
             ]);
+
             return;
         }
 
@@ -1434,5 +1570,4 @@ class ManageCreators extends Component
 
         Mail::to($creator->contact_email)->queue(new CreatorClaimInvite($creator->fresh(), isFeatured: true));
     }
-
 }

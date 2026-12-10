@@ -99,7 +99,18 @@ class CreatorClaimController extends Controller
 
         abort_unless($creator->canBeEditedBy(auth()->user()), 403);
 
+        $resubmitting = $creator->awaitingChanges();
+
         $this->applyClaimUpdate($request, $creator);
+
+        if ($resubmitting) {
+            // Back into the review queue; it isn't live, so there are no "edits to a live profile" to review.
+            $creator->update(['status' => 'pending', 'pending_claim_edit' => false]);
+            activity()->performedOn($creator)->causedBy($request->user())->log("Creator profile {$creator->name} resubmitted after changes");
+
+            return redirect()->route('dashboard')
+                ->with('success', 'Thanks! Your updated profile is back with our team for review.');
+        }
 
         return redirect()->route('creator.dashboard')
             ->with('success', 'Your changes are live. Our team may review them shortly.');
