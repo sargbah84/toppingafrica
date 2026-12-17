@@ -11,6 +11,27 @@ use Illuminate\Support\Str;
 class ImageSearchService
 {
     /**
+     * Google Images "usage rights" filter: Creative Commons licenses only.
+     * Unfiltered results surfaced news-agency photos (PA, Getty, Alamy…)
+     * and led to a copyright claim, so every Google image search is
+     * restricted to images licensed for commercial reuse (sur:fmc).
+     * Note: Serper ignores the newer il:cl syntax; only sur:* works.
+     */
+    private const GOOGLE_LICENSE_FILTER = 'sur:fmc';
+
+    /**
+     * Stock / news-agency hosts whose images are never reusable, even if
+     * Google's license filter lets one through.
+     */
+    private const BLOCKED_IMAGE_HOSTS = [
+        'gettyimages', 'istockphoto', 'alamy', 'shutterstock', 'pamediagroup',
+        'thepa.com', 'paimages', 'reuters', 'apnews', 'apimages', 'afp.com',
+        'epa.eu', 'dreamstime', 'depositphotos', 'adobestock', 'stock.adobe',
+        '123rf', 'bigstockphoto', 'agefotostock', 'imago-images', 'sportsfile',
+        'backpagepix', 'gallo', 'zumapress', 'rexfeatures',
+    ];
+
+    /**
      * Search Pexels for stock photos.
      *
      * @return array{results: array<int, array<string, mixed>>, total_results: int, page: int, per_page: int}
@@ -79,6 +100,7 @@ class ImageSearchService
             'q' => $query,
             'page' => $page,
             'num' => 10,
+            'tbs' => self::GOOGLE_LICENSE_FILTER,
         ]);
 
         if (! $response->successful()) {
@@ -87,21 +109,41 @@ class ImageSearchService
 
         $data = $response->json();
 
-        $results = collect($data['images'] ?? [])->map(fn (array $item): array => [
-            'url' => $item['imageUrl'] ?? '',
-            'thumb' => $item['thumbnailUrl'] ?? $item['imageUrl'] ?? '',
-            'title' => $item['title'] ?? '',
-            'context_url' => $item['link'] ?? '',
-            'width' => $item['imageWidth'] ?? 0,
-            'height' => $item['imageHeight'] ?? 0,
-            'source' => 'google',
-        ])->all();
+        $results = collect($data['images'] ?? [])
+            ->reject(fn (array $item): bool => $this->isBlockedHost($item['imageUrl'] ?? '')
+                || $this->isBlockedHost($item['link'] ?? ''))
+            ->map(fn (array $item): array => [
+                'url' => $item['imageUrl'] ?? '',
+                'thumb' => $item['thumbnailUrl'] ?? $item['imageUrl'] ?? '',
+                'title' => $item['title'] ?? '',
+                'context_url' => $item['link'] ?? '',
+                'width' => $item['imageWidth'] ?? 0,
+                'height' => $item['imageHeight'] ?? 0,
+                'source' => 'google',
+            ])->values()->all();
 
         return [
             'results' => $results,
             'total_results' => count($results) > 0 ? 1000 : 0,
             'start' => $start,
         ];
+    }
+
+    private function isBlockedHost(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        if ($host === '') {
+            return false;
+        }
+
+        foreach (self::BLOCKED_IMAGE_HOSTS as $blocked) {
+            if (str_contains($host, $blocked)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
