@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Jobs\CheckTechProductJob;
+use App\Jobs\FetchTechProductImagesJob;
 use App\Jobs\FindTechProductsJob;
 use App\Livewire\Admin\ManageTechProducts;
 use App\Models\TechProduct;
 use App\Models\User;
 use App\Services\TechProductDiscovery;
+use App\Services\TechProductImages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -23,9 +27,23 @@ class TechProductDiscoveryTest extends TestCase
 
     private const CANDIDATE = ['name' => 'FarmLink', 'website_url' => 'https://farmlink.example', 'country' => 'Kenya', 'founders' => ''];
 
+    private int $iconSize = 180;
+
+    private bool $captureReady = true;
+
+    private static function image(int $width, ?int $height = null): string
+    {
+        ob_start();
+        imagepng(imagecreatetruecolor(max(1, $width), $height ?? max(1, $width)));
+
+        return (string) ob_get_clean();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        Storage::fake(config('media-library.disk_name'));
 
         config(['services.perplexity.key' => 'test', 'services.serper.api_key' => 'test']);
     }
@@ -44,12 +62,15 @@ class TechProductDiscoveryTest extends TestCase
             'africa_connection' => 'african_built',
             'founders' => ['Amina Otieno', 'Invented Person'],
             'launched_year' => 2021,
+            'verdict' => 'good',
         ];
 
         Http::preventStrayRequests();
         Http::fake([
             'scrape.serper.dev*' => Http::response(['markdown' => 'FarmLink, launched 2021. [Get it](https://play.google.com/store/apps/details?id=ke.farmlink)'], $siteStatus),
             'google.serper.dev/*' => Http::response(['organic' => [['title' => 'FarmLink', 'link' => 'https://news.example', 'snippet' => 'FarmLink was founded by Amina Otieno in Nairobi.']]]),
+            't1.gstatic.com/*' => fn () => Http::response(self::image($this->iconSize), $this->iconSize ? 200 : 404),
+            's.wordpress.com/*' => fn () => $this->captureReady ? Http::response(self::image(1280, 800)) : Http::response('', 307, ['Location' => 'https://s0.wp.com/mshots/v1/default']),
             'api.perplexity.ai/*' => fn (Request $request) => Http::response(['choices' => [['message' => ['content' => json_encode(
                 $request['disable_search'] ? $listing : ['products' => $suggestions],
             )]]]]),
@@ -134,7 +155,11 @@ class TechProductDiscoveryTest extends TestCase
             ->assertSet('filter', 'pending')
             ->assertSee('FarmLink');
 
-        $this->assertSame('pending', TechProduct::firstOrFail()->status);
+        $product = TechProduct::firstOrFail();
+        $this->assertSame('pending', $product->status);
+        $this->assertCount(1, $product->getMedia('logo'));
+        $this->assertCount(1, $product->getMedia('screenshots'));
+        $this->assertStringContainsString('own website', $product->image_source);
     }
 
     public function test_searches_are_spread_out_and_only_one_runs_at_a_time(): void
@@ -182,6 +207,86 @@ class TechProductDiscoveryTest extends TestCase
 
         $admin->call('restore', $unread->id);
         $this->assertSame('pending', $unread->fresh()->status);
+    }
+
+    private function fetchImages(TechProduct $product): TechProduct
+    {
+        FetchTechProductImagesJob::dispatchSync($product->id);
+
+        return $product->fresh();
+    }
+
+    public function test_small_icons_and_covered_homepages_are_not_used(): void
+    {
+        $this->iconSize = 32;
+        $this->fakeWeb(['verdict' => 'blocked']);
+        $product = $this->fetchImages($this->product());
+
+        $this->assertCount(0, $product->getMedia());
+        $this->assertNull($product->image_source);
+        $this->assertNotNull($product->site_read_at);
+    }
+
+    public function test_a_broken_homepage_takes_a_find_off_the_ready_list(): void
+    {
+        $this->fakeWeb(['verdict' => 'broken']);
+
+        $this->assertNull($this->fetchImages($this->product())->site_read_at);
+        $this->assertSame(0, TechProduct::readyToPublish()->count());
+    }
+
+    public function test_images_from_editors_and_owners_are_left_alone(): void
+    {
+        Http::preventStrayRequests();
+        $owned = $this->product(['user_id' => User::factory()->create()->id]);
+        $this->assertCount(0, $this->fetchImages($owned)->getMedia());
+
+        $this->fakeWeb();
+        $edited = $this->product(['name' => 'Edited', 'website_url' => 'https://edited.example', 'image_source' => 'From the founder.']);
+        $edited->addImageFromBase64('data:image/png;base64,'.base64_encode(self::image(64)), 'logo');
+        $logoId = $edited->getFirstMedia('logo')->id;
+
+        $edited = $this->fetchImages($edited);
+        $this->assertSame($logoId, $edited->getFirstMedia('logo')->id);
+        $this->assertCount(1, $edited->getMedia('screenshots'));
+        $this->assertStringStartsWith('From the founder. Screenshot:', $edited->image_source);
+    }
+
+    public function test_a_screenshot_still_being_made_is_waited_for(): void
+    {
+        $this->captureReady = false;
+        $this->fakeWeb();
+        $job = (new FetchTechProductImagesJob($this->product()->id))->withFakeQueueInteractions();
+        $job->handle(app(TechProductImages::class));
+
+        $job->assertReleased(20);
+    }
+
+    public function test_editors_can_mass_publish_and_fetch_missing_images(): void
+    {
+        $ready = $this->product();
+        $other = $this->product(['name' => 'Other', 'website_url' => 'https://other.example']);
+        $unread = $this->product(['name' => 'Unread', 'website_url' => 'https://unread.example', 'site_read_at' => null]);
+        $draft = $this->product(['name' => 'A draft', 'website_url' => 'https://draft.example', 'status' => 'draft']);
+        $gone = $this->product(['name' => 'Gone', 'website_url' => 'https://gone.example', 'status' => 'dismissed']);
+        Queue::fake();
+
+        $admin = Livewire::actingAs(User::factory()->create(['is_staff' => true]))->test(ManageTechProducts::class)
+            ->assertSee('Publish all 2 ready')
+            ->call('fetchImages')
+            ->call('publishAllReady');
+        Queue::assertPushed(FetchTechProductImagesJob::class, 4);
+        $this->assertTrue($ready->fresh()->isPublished() && $other->fresh()->isPublished());
+        $this->assertSame(['pending', 'draft', 'dismissed'], [$unread->fresh()->status, $draft->fresh()->status, $gone->fresh()->status]);
+
+        $ids = [$ready->id, $draft->id];
+        $admin->call('toggleSelection', $ids)->assertSet('selected', $ids)->call('publishSelected');
+        $this->assertTrue($draft->fresh()->isPublished());
+
+        $admin->call('toggleSelection', $ids)->call('toggleSelection', $ids)->assertSet('selected', [])
+            ->call('toggleSelection', $ids)->call('unpublishSelected');
+        $this->assertSame(['draft', 'draft'], [$ready->fresh()->status, $draft->fresh()->status]);
+        $this->assertTrue($other->fresh()->isPublished());
     }
 
     public function test_cancelled_searches_stop(): void

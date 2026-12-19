@@ -62,6 +62,7 @@
         <div class="flex flex-wrap items-center gap-3">
             <input wire:model.live.debounce.300ms="search" type="search" placeholder="Search products…" aria-label="Search products"
                    class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm w-64">
+            <button wire:click="fetchImages" wire:loading.attr="disabled" wire:target="fetchImages" title="Adds each product's own site icon and a homepage screenshot" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Get missing images</button>
             <button wire:click="create" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Add product</button>
             <button wire:click="openFinder" class="shrink-0 rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">Find products</button>
         </div>
@@ -79,15 +80,27 @@
         </nav>
     </div>
 
-    @if($filter === 'pending' && $counts['pending'])
-        <div class="mb-4 flex flex-wrap items-center gap-4 text-sm">
-            <button wire:click="selectReady" class="{{ $link }}">Select all {{ $readyCount }} ready</button>
+    @if($filter !== 'dismissed' && $products->isNotEmpty())
+        <div class="mb-4 flex min-h-9 flex-wrap items-center gap-4 text-sm">
             @if($selected)
-                <span class="text-gray-600 dark:text-gray-400">{{ count($selected) }} selected</span>
-                <button wire:click="publishSelected" wire:confirm="Publish the selected products?" class="rounded-md bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">Publish selected</button>
-                <button wire:click="dismissSelected" wire:confirm="Dismiss the selected products? They won't be suggested again." class="font-medium text-red-600 dark:text-red-400 hover:underline">Dismiss selected</button>
+                <span class="font-medium text-gray-900 dark:text-white">{{ count($selected) }} selected</span>
+                @if($filter !== 'published')
+                    <button wire:click="publishSelected" wire:confirm="Publish the selected products?" class="rounded-md bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">Publish selected</button>
+                @endif
+                @if(in_array($filter, ['all', 'published'], true))
+                    <button wire:click="unpublishSelected" wire:confirm="Move the selected products to drafts?" class="{{ $link }}">Unpublish selected</button>
+                @endif
+                @if($filter === 'pending')
+                    <button wire:click="dismissSelected" wire:confirm="Dismiss the selected products? They won't be suggested again." class="font-medium text-red-600 dark:text-red-400 hover:underline">Dismiss selected</button>
+                @endif
+                <button wire:click="$set('selected', [])" class="{{ $link }}">Clear</button>
+            @elseif($readyCount && in_array($filter, ['all', 'pending'], true))
+                <button wire:click="publishAllReady" wire:confirm="Publish all {{ $readyCount }} products that passed every check?" class="rounded-md bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">Publish all {{ $readyCount }} ready</button>
+                <button wire:click="selectReady" class="{{ $link }}">Select them instead</button>
+                <span class="text-gray-500 dark:text-gray-400">Ready means every detail is filled in and the website works.</span>
+            @else
+                <span class="text-gray-500 dark:text-gray-400">Tick products to publish or change several at once.</span>
             @endif
-            <span class="text-gray-500 dark:text-gray-400">Ready means every detail is filled in and we could read the product's website.</span>
         </div>
     @endif
 
@@ -95,7 +108,7 @@
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
                 <tr class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    @if($filter === 'pending')<th class="pl-4 py-3 w-8"><span class="sr-only">Select</span></th>@endif
+                    @if($filter !== 'dismissed')<th class="pl-4 py-3 w-8"><input type="checkbox" wire:click="toggleSelection(@js($products->pluck('id')))" @checked($products->isNotEmpty() && $products->pluck('id')->diff($selected)->isEmpty()) aria-label="Select all on this page" class="rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500"></th>@endif
                     <th class="px-4 py-3">Product</th>
                     <th class="px-4 py-3">Category</th>
                     <th class="px-4 py-3">Status</th>
@@ -106,7 +119,7 @@
             <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                 @forelse($products as $product)
                     <tr wire:key="tp-{{ $product->id }}" class="hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                        @if($filter === 'pending')
+                        @if($filter !== 'dismissed')
                             <td class="pl-4 py-3"><input type="checkbox" wire:model.live="selected" value="{{ $product->id }}" aria-label="Select {{ $product->name }}" class="rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus:ring-indigo-500"></td>
                         @endif
                         <td class="px-4 py-3">
@@ -141,7 +154,7 @@
                                 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => in_array($product->status, ['draft', 'dismissed'], true),
                             ])>{{ ['pending' => 'Found', 'published' => 'Published', 'dismissed' => 'Dismissed'][$product->status] ?? 'Draft' }}</span>
                             @if($product->status === 'pending' && ! $product->site_read_at)
-                                <div class="mt-1 text-xs text-amber-700 dark:text-amber-400">Check the website: we couldn't read it</div>
+                                <div class="mt-1 text-xs text-amber-700 dark:text-amber-400">Check the website: it didn't load properly for us</div>
                             @endif
                             @if($product->owner_edited_at)
                                 <div class="mt-1 text-xs text-amber-700 dark:text-amber-400">Edited by owner · <button wire:click="markChecked({{ $product->id }})" class="underline">Mark as checked</button></div>
@@ -324,6 +337,9 @@
                         <p class="{{ $hint }}">Only use images the owner gave us or that we are licensed to use. Don't copy them from Google, news sites or the app stores.</p>
 
                         @include('tech.partials.image-fields', ['product' => $editing])
+                        @if($editing?->logo_url)
+                            <button type="button" wire:click="deleteLogo" wire:confirm="Remove this logo?" class="text-sm font-medium text-red-600 dark:text-red-400 hover:underline">Remove current logo</button>
+                        @endif
 
                         <div>
                             <label for="tp-source" class="{{ $label }}">Where the images came from</label>

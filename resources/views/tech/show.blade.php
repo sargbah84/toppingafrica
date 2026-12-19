@@ -89,6 +89,7 @@
                     </a>
                 @endforeach
             </div>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Logos and screenshots belong to their owners.</p>
         @endif
 
         <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-8">

@@ -25,8 +25,14 @@ class CheckTechProductJob implements ShouldQueue
 
     public function handle(TechProductDiscovery $discovery): void
     {
-        if (! $this->batch()?->cancelled()) {
-            $discovery->check($this->candidate, $this->category);
+        if ($this->batch()?->cancelled()) {
+            return;
+        }
+
+        $product = $discovery->check($this->candidate, $this->category);
+
+        if ($product?->status === 'pending') {
+            FetchTechProductImagesJob::dispatch($product->id)->onQueue($this->queue);
         }
     }
 }

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
+use App\Jobs\FetchTechProductImagesJob;
 use App\Jobs\FindTechProductsJob;
 use App\Mail\TechProductClaimMail;
 use App\Models\Page;
 use App\Models\TechProduct;
 use App\Models\TechProductClaim;
+use App\Services\TechProductImages;
 use Illuminate\Bus\Batch;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Bus;
@@ -200,6 +202,40 @@ class ManageTechProducts extends Component
         return $batch && ! $batch->finished() && ! $batch->cancelled() ? $batch : null;
     }
 
+    /** Queues a logo and homepage screenshot for every listed product that lacks one. */
+    public function fetchImages(): void
+    {
+        $products = TechProduct::with('media')->where('status', '!=', 'dismissed')->get()
+            ->filter(fn (TechProduct $product) => TechProductImages::needsImages($product))->values();
+
+        // Spread out, like the product search.
+        $products->each(fn (TechProduct $product, int $i) => FetchTechProductImagesJob::dispatch($product->id)->delay(now()->addSeconds($i * 5)));
+
+        session()->flash('success', $products->isEmpty()
+            ? 'Every product already has its images.'
+            : "Getting images for {$products->count()} products in the background. Refresh in a few minutes.");
+    }
+
+    /** Publishes everything that passed all checks, in one go. */
+    public function publishAllReady(): void
+    {
+        $this->selectReady();
+        $this->publishSelected();
+    }
+
+    /** Ticks every product on the current page, or clears the selection. */
+    public function toggleSelection(array $ids): void
+    {
+        $this->selected = array_diff($ids, array_map('intval', $this->selected)) === [] ? [] : $ids;
+    }
+
+    public function unpublishSelected(): void
+    {
+        $count = TechProduct::whereIn('id', $this->selected)->published()->update(['status' => 'draft']);
+        $this->selected = [];
+        session()->flash('success', "{$count} moved to drafts.");
+    }
+
     public function selectReady(): void
     {
         $this->selected = TechProduct::readyToPublish()->pluck('id')->all();
@@ -207,13 +243,13 @@ class ManageTechProducts extends Component
 
     public function publishSelected(): void
     {
-        $products = TechProduct::whereIn('id', $this->selected)->where('status', 'pending')->complete()->get();
+        $products = TechProduct::whereIn('id', $this->selected)->whereIn('status', ['pending', 'draft'])->complete()->get();
         foreach ($products as $product) {
             $this->markPublished($product);
             $product->save();
         }
 
-        $left = TechProduct::whereIn('id', $this->selected)->where('status', 'pending')->count();
+        $left = TechProduct::whereIn('id', $this->selected)->whereIn('status', ['pending', 'draft'])->count();
         $this->selected = [];
         session()->flash('success', "{$products->count()} published.".($left ? " {$left} still need details before they can be published." : ''));
     }
@@ -294,6 +330,11 @@ class ManageTechProducts extends Component
     }
 
     // ── Products ─────────────────────────────────────────────
+
+    public function deleteLogo(): void
+    {
+        TechProduct::findOrFail($this->editingId)->clearMediaCollection('logo');
+    }
 
     public function togglePublished(int $id): void
     {
