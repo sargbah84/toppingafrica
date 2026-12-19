@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Mail\CreatorSubmissionMail;
+use App\Models\Concerns\HasAiReview;
 use App\Support\SubmissionHtml;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 class CreatorSubmission extends Model implements HasMedia
 {
+    use HasAiReview;
     use InteractsWithMedia;
 
     public const STATUSES = [
@@ -53,6 +55,11 @@ class CreatorSubmission extends Model implements HasMedia
         'reviewed_at' => 'datetime',
         'published_notified_at' => 'datetime',
     ];
+
+    protected function aiReviewedFields(): array
+    {
+        return ['creator_id', 'kind', 'title', 'body', 'links', 'notes'];
+    }
 
     protected static function booted(): void
     {

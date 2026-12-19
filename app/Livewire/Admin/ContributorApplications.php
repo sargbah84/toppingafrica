@@ -43,6 +43,14 @@ class ContributorApplications extends Component
     /** Per-contributor override; empty string = use the site default. */
     public string $monthlyLimit = '';
 
+    public function mount(): void
+    {
+        // Opened from an email link or after a page refresh.
+        if ($this->openReference !== '') {
+            $this->open($this->openReference);
+        }
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -60,7 +68,7 @@ class ContributorApplications extends Component
         $this->openReference = $application?->reference ?? '';
         $this->reviewNote = (string) $application?->review_note;
         $this->monthlyLimit = $application?->monthly_limit !== null ? (string) $application->monthly_limit : '';
-        $this->aiReview = [];
+        $this->loadAiReview($application);
         $this->resetValidation();
     }
 

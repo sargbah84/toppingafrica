@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAiReview;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\URL;
@@ -13,6 +14,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class PromotionRequest extends Model implements HasMedia
 {
+    use HasAiReview;
     use InteractsWithMedia;
 
     public const STATUSES = [
@@ -69,6 +71,11 @@ class PromotionRequest extends Model implements HasMedia
         'live_at' => 'datetime',
         'reviewed_at' => 'datetime',
     ];
+
+    protected function aiReviewedFields(): array
+    {
+        return ['package', 'subject_name', 'title', 'article_body', 'primary_url', 'anchor_text', 'description'];
+    }
 
     protected static function booted(): void
     {

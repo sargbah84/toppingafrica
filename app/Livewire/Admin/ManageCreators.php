@@ -740,7 +740,7 @@ class ManageCreators extends Component
 
         $this->decidingCreatorId = $creator->id;
         $this->profileNote = (string) $creator->review_note;
-        $this->aiReview = [];
+        $this->loadAiReview($creator);
         $this->previewingCreatorId = null;
         $this->resetValidation('profileNote');
     }

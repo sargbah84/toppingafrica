@@ -194,7 +194,7 @@
                         <div class="space-y-4">
                             <x-admin.ai-review :review="$aiReview"
                                 description="Checks the article, link and images against the sponsored content policy. Advisory only."
-                                note-hint="A suggested note has been put in the box below. Edit it, then use Request changes or Decline." />
+                                note-hint="The AI also suggested a note for the box below. Edit it, then use Request changes or Decline." />
 
                             <div>
                                 <label class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Note to the buyer <span class="font-normal text-gray-500">(sent with Request changes or Decline)</span></label>

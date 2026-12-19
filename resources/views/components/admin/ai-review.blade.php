@@ -9,14 +9,19 @@
         </div>
         <button wire:click="runAiReview" wire:loading.attr="disabled" wire:target="runAiReview"
                 class="shrink-0 inline-flex items-center px-3 py-1.5 rounded-md border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-60">
-            <span wire:loading.remove wire:target="runAiReview">{{ $review ? 'Review again' : 'Review with AI' }}</span>
+            <span wire:loading.remove wire:target="runAiReview">{{ isset($review['verdict']) ? 'Review again' : 'Review with AI' }}</span>
             <span wire:loading wire:target="runAiReview">Reviewing…</span>
         </button>
     </div>
 
     @if(isset($review['error']))
         <p class="text-sm text-red-600 dark:text-red-400">{{ $review['error'] }}</p>
-    @elseif(isset($review['verdict']))
+    @endif
+
+    @if(isset($review['verdict']))
+        @if($review['outdated'])
+            <p class="text-sm text-amber-700 dark:text-amber-300">This was edited after the review below. Review again to check the new version.</p>
+        @endif
         <div class="rounded-md px-3 py-2 {{ [
             'approve' => 'bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-300',
             'approve_with_edits' => 'bg-blue-50 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
@@ -25,6 +30,7 @@
             <p class="font-semibold">{{ \App\Services\Blog\SubmissionReviewService::VERDICTS[$review['verdict']] }}</p>
             @if(filled($review['summary']))<p class="mt-0.5">{{ $review['summary'] }}</p>@endif
         </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400">Reviewed {{ \Illuminate\Support\Carbon::parse($review['reviewed_at'])->diffForHumans() }}{{ $review['reviewer'] ? ' by '.$review['reviewer'] : '' }}</p>
         @if($review['issues'])
             <ul class="space-y-2">
                 @foreach($review['issues'] as $issue)
@@ -37,6 +43,10 @@
         @endif
         @if(filled($review['note']))
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ $noteHint }}</p>
+            <details class="text-sm text-gray-700 dark:text-gray-300">
+                <summary class="cursor-pointer text-xs font-medium text-indigo-600 dark:text-indigo-400">Show the AI's original note</summary>
+                <p class="mt-2 whitespace-pre-line">{{ $review['note'] }}</p>
+            </details>
         @endif
     @endif
 </div>

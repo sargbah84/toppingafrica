@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAiReview;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -15,6 +16,8 @@ use Illuminate\Support\Str;
  */
 class ContributorApplication extends Model
 {
+    use HasAiReview;
+
     public const STATUSES = [
         'pending' => 'Pending review',
         'approved' => 'Approved',
@@ -44,6 +47,11 @@ class ContributorApplication extends Model
         'monthly_limit' => 'integer',
         'reviewed_at' => 'datetime',
     ];
+
+    protected function aiReviewedFields(): array
+    {
+        return ['bio', 'topics', 'writing_samples', 'website_url', 'social_url', 'country', 'pitch'];
+    }
 
     protected static function booted(): void
     {

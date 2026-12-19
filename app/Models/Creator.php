@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAiReview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class Creator extends Model implements HasMedia
 {
-    use HasFactory, InteractsWithMedia, LogsActivity;
+    use HasAiReview, HasFactory, InteractsWithMedia, LogsActivity;
 
     protected $fillable = [
         'user_id',
@@ -168,6 +169,11 @@ class Creator extends Model implements HasMedia
     public function isResubmission(): bool
     {
         return $this->status === 'pending' && $this->reviewed_at !== null;
+    }
+
+    protected function aiReviewedFields(): array
+    {
+        return ['name', 'bio', 'country', 'category'];
     }
 
     public function canBeEditedBy(?User $user): bool

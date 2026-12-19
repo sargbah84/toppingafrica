@@ -97,6 +97,42 @@ class ContributorProgramTest extends TestCase
             && str_contains(json_encode($request['messages']), '@kofi'));
     }
 
+    public function test_ai_review_is_kept_and_shown_again_after_leaving_the_page(): void
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fakeSequence('api.anthropic.com/*')
+            ->push(['content' => [['type' => 'tool_use', 'name' => 'submit_review', 'input' => [
+                'verdict' => 'decline', 'summary' => 'Promotes a company.', 'issues' => [], 'note' => 'Suggested note.',
+            ]]], 'usage' => ['input_tokens' => 1, 'output_tokens' => 1]])
+            ->push(['error' => 'overloaded'], 529);
+        $this->actingAs(User::factory()->create())->post('/dashboard/contributor', $this->application());
+        $application = ContributorApplication::sole();
+        $staff = User::factory()->create(['is_staff' => true, 'name' => 'Edna Editor']);
+
+        Livewire::actingAs($staff)->test(ContributorApplications::class)
+            ->call('open', $application->reference)
+            ->call('runAiReview')
+            ->call('close')
+            ->assertSet('aiReview', [])
+            ->call('open', $application->reference)
+            ->assertSee('Promotes a company.');
+
+        // A fresh page load through the ?open= link, then a failed re-run, both keep the old review.
+        Livewire::actingAs($staff)->withQueryParams(['open' => $application->reference])
+            ->test(ContributorApplications::class)
+            ->assertSee('Promotes a company.')
+            ->assertSee('by Edna Editor')
+            ->assertSee('Review again')
+            ->assertSet('reviewNote', 'Suggested note.')
+            ->assertDontSee('This was edited after the review')
+            ->call('runAiReview')
+            ->assertSee('AI review failed')
+            ->assertSee('Promotes a company.');
+
+        Http::assertSentCount(2);
+        $this->assertDatabaseCount('ai_reviews', 1);
+    }
+
     public function test_applicant_cannot_submit_articles_until_approved(): void
     {
         Mail::fake();

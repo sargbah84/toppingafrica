@@ -103,7 +103,7 @@ class ManagePromotions extends Component
         $this->metrics = array_merge(array_fill_keys(array_keys(self::METRICS), ''), array_map('strval', $promotion->metrics ?? []));
         $this->adminNotes = (string) $promotion->admin_notes;
         $this->reviewNote = (string) $promotion->review_note;
-        $this->aiReview = [];
+        $this->loadAiReview($promotion->isSponsoredArticle() ? $promotion : null);
         $this->resetValidation();
     }
 

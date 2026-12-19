@@ -121,6 +121,7 @@ What we look for:
 
 {$this->judging()}
 - You cannot open the writing-sample links. Judge the writing in the bio and story idea themselves, and say whether the samples look like real published writing from their addresses. Do not decline only because you could not read the samples.
+- A headline that names an African country does not make the applicant African or the pitch genuine. If the applicant runs or represents a company, say in the summary where the company appears to be based, or that it is not stated. Never guess nationality from a person's name.
 - verdict: "approve" (a good fit), "decline" (not a fit). Use only these two.
 - note: when the verdict is decline, write a short, kind note addressed to the applicant (no greeting or sign-off; the email adds those) explaining what would make a future application stronger. Otherwise leave it empty.
 {$this->paidOption()}
@@ -268,7 +269,7 @@ PROMPT;
 
         return <<<TEXT
 - Paid option: when you write a note because the submitter is a business or brand, or the content promotes a company, product or service, end the note by inviting them to publish it as a paid sponsored article instead, and put this exact link on its own line: {$url}
-  Say that sponsored articles are labelled as sponsored and reviewed before any payment; do not promise acceptance. Leave the paid option out when the problem is not promotional, or when the content is something we refuse even when paid ({$restricted}).
+  Say that sponsored articles are labelled as sponsored and reviewed before any payment; do not promise acceptance. Leave the paid option out when the problem is not promotional, when the company is not African or run by the African diaspora (a foreign company that only targets African customers or names an African country in its headline does not count), or when the content is something we refuse even when paid ({$restricted}).
 TEXT;
     }
 

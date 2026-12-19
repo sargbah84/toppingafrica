@@ -338,6 +338,26 @@ class CreatorSubmissionTest extends TestCase
         $this->actingAs($user)->get(route('creator-submissions.edit', $submission))->assertNotFound();
     }
 
+    public function test_stored_ai_review_is_marked_outdated_only_when_the_content_changes(): void
+    {
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+        $submission->aiReview()->create([
+            'result' => ['verdict' => 'request_changes', 'summary' => 'Stored summary.', 'issues' => [], 'note' => 'Stored note.'],
+            'fingerprint' => $submission->aiReviewFingerprint(),
+            'reviewed_at' => now(),
+        ]);
+        $panel = fn () => Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)->call('open', $submission->reference);
+
+        $submission->forceFill(['status' => 'changes_requested'])->save();
+        $panel()->assertSee('Stored summary.')->assertDontSee('This was edited after the review');
+
+        $submission->update(['title' => 'A new headline']);
+        $panel()->assertSee('Stored summary.')->assertSee('This was edited after the review')->assertSet('reviewNote', '');
+    }
+
     public function test_only_the_owner_can_edit_a_submission_sent_back(): void
     {
         [$user, $creator] = $this->creatorUser();

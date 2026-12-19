@@ -280,6 +280,26 @@ class ManageCreatorsTest extends TestCase
             && str_contains(json_encode($request['messages']), 'Status Check Site'));
     }
 
+    public function test_stored_ai_review_is_shown_again_and_removed_with_the_profile(): void
+    {
+        Mail::fake();
+        $creator = $this->makeCreator(['name' => 'Ada Beats', 'user_id' => User::factory()->create()->id, 'status' => 'pending']);
+        $creator->aiReview()->create([
+            'result' => ['verdict' => 'request_changes', 'summary' => 'Stored summary.', 'issues' => [], 'note' => 'Stored note.'],
+            'fingerprint' => $creator->aiReviewFingerprint(),
+            'reviewed_at' => now(),
+        ]);
+
+        Livewire::actingAs($this->staff())
+            ->test(ManageCreators::class)
+            ->call('openProfileDecision', $creator->id)
+            ->assertSee('Stored summary.')
+            ->assertSet('profileNote', 'Stored note.')
+            ->call('rejectProfile');
+
+        $this->assertDatabaseCount('ai_reviews', 0);
+    }
+
     public function test_approve_from_the_review_dialog(): void
     {
         Mail::fake();

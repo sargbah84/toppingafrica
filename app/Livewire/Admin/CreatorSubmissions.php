@@ -44,6 +44,14 @@ class CreatorSubmissions extends Component
 
     public string $reviewNote = '';
 
+    public function mount(): void
+    {
+        // Opened from an email link or after a page refresh.
+        if ($this->openReference !== '') {
+            $this->open($this->openReference);
+        }
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -56,9 +64,11 @@ class CreatorSubmissions extends Component
 
     public function open(string $reference): void
     {
-        $this->openReference = CreatorSubmission::where('reference', $reference)->value('reference') ?? '';
-        $this->reviewNote = (string) CreatorSubmission::where('reference', $reference)->value('review_note');
-        $this->aiReview = [];
+        $submission = CreatorSubmission::where('reference', $reference)->first();
+
+        $this->openReference = $submission?->reference ?? '';
+        $this->reviewNote = (string) $submission?->review_note;
+        $this->loadAiReview($submission);
         $this->resetValidation();
     }
 

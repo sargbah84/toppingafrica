@@ -353,6 +353,22 @@ class SponsoredArticleTest extends TestCase
             && str_contains($m->render(), 'We do not publish betting promotions.'));
     }
 
+    public function test_stored_ai_review_is_shown_when_the_order_is_reopened(): void
+    {
+        $submission = $this->makeSubmission(User::factory()->create());
+        $submission->aiReview()->create([
+            'result' => ['verdict' => 'request_changes', 'summary' => 'Stored summary.', 'issues' => [], 'note' => 'Stored note.'],
+            'fingerprint' => $submission->aiReviewFingerprint(),
+            'reviewed_at' => now(),
+        ]);
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(ManagePromotions::class)
+            ->call('open', $submission->reference)
+            ->assertSee('Stored summary.')
+            ->assertSet('reviewNote', 'Stored note.');
+    }
+
     public function test_only_the_buyer_can_edit_an_article_sent_back(): void
     {
         $submission = $this->makeSubmission(User::factory()->create(), ['status' => 'changes_requested']);

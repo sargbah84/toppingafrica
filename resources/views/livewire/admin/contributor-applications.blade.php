@@ -164,7 +164,7 @@
                     @if($selected->status === 'pending')
                         <x-admin.ai-review :review="$aiReview"
                             description="Screens the bio, story idea and samples against what we look for. It can't open the sample links. Advisory only."
-                            note-hint="A suggested note has been put in the box below. Edit it before declining." />
+                            note-hint="The AI also suggested a note for the box below. Edit it before declining, and clear it if you approve." />
                     @endif
 
                     @if($selected->status !== 'approved')

@@ -1134,7 +1134,7 @@
                         @endif
                         <x-admin.ai-review :review="$aiReview"
                             description="Checks the profile, links and photo against the creator profile guidelines, including whether it is a creator or a business. Advisory only."
-                            note-hint="A suggested note has been put in the box below. Edit it, then Request changes or Reject." />
+                            note-hint="The AI also suggested a note for the box below. Edit it, then Request changes or Reject." />
 
                         <label for="profile-note" class="block font-medium text-gray-700 dark:text-gray-300">Note to the creator</label>
                         <textarea id="profile-note" wire:model="profileNote" rows="5" maxlength="2000"
