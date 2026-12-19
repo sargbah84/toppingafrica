@@ -93,6 +93,7 @@ class ContributorProgramTest extends TestCase
             ->assertSee('Looks like a link-selling agency.');
 
         Http::assertSent(fn ($request) => $request['tools'][0]['input_schema']['properties']['verdict']['enum'] === ['approve', 'decline']
+            && str_contains($request['system'], '/promote#sponsored')
             && str_contains(json_encode($request['messages']), '@kofi'));
     }
 

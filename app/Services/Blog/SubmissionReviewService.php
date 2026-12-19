@@ -59,6 +59,7 @@ Submission policy:
 - Press releases are expected to be about the submitter's own news; self-promotion as news is fine, advertising copy is not.
 - verdict: "approve" (no issues), "approve_with_edits" (only minor issues), "request_changes" (blockers the submitter can fix), "decline" (fundamentally outside the policy).
 - note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) listing exactly what to change. Otherwise leave it empty.
+{$this->paidOption()}
 PROMPT;
 
         $links = collect($submission->links ?? [])
@@ -122,6 +123,7 @@ What we look for:
 - You cannot open the writing-sample links. Judge the writing in the bio and story idea themselves, and say whether the samples look like real published writing from their addresses. Do not decline only because you could not read the samples.
 - verdict: "approve" (a good fit), "decline" (not a fit). Use only these two.
 - note: when the verdict is decline, write a short, kind note addressed to the applicant (no greeting or sign-off; the email adds those) explaining what would make a future application stronger. Otherwise leave it empty.
+{$this->paidOption()}
 PROMPT;
 
         $samples = collect($application->writing_samples ?? [])->filter()->map(fn ($url) => "- {$url}")->implode("\n") ?: '(none)';
@@ -154,7 +156,8 @@ Creator profile policy:
 - You cannot open the social links. Judge from the handles, URLs, name, bio and photo whether they look like the creator's own accounts.
 - The contact email is optional; do not flag a missing contact email or account details.
 - verdict: "approve" (a creator who fits), "request_changes" (a real creator whose profile needs fixing, e.g. a sales-pitch bio, missing or wrong photo, links that aren't theirs), "decline" (not a creator, e.g. a business or website, or outside the policy).
-- note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) saying exactly what to change, or why we can't list it. For a business, mention they can look at our promotion packages instead. Otherwise leave it empty.
+- note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) saying exactly what to change, or why we can't list it. Otherwise leave it empty.
+{$this->paidOption()}
 PROMPT;
 
         $links = $creator->socialLinks->map(fn ($link) => "- {$link->platform}: {$link->url}".($link->handle ? " (@{$link->handle})" : ''))->implode("\n") ?: '(none)';
@@ -255,6 +258,18 @@ PROMPT;
     private function rules(string $configKey): string
     {
         return collect(config($configKey, []))->map(fn ($rule, $key) => "- {$key}: {$rule}")->implode("\n");
+    }
+
+    /** Points promotional submissions to the free routes at the paid sponsored article instead. */
+    private function paidOption(): string
+    {
+        $url = template_url('promote', url('/promote')).'#sponsored';
+        $restricted = config('promotions.sponsored_policy.restricted');
+
+        return <<<TEXT
+- Paid option: when you write a note because the submitter is a business or brand, or the content promotes a company, product or service, end the note by inviting them to publish it as a paid sponsored article instead, and put this exact link on its own line: {$url}
+  Say that sponsored articles are labelled as sponsored and reviewed before any payment; do not promise acceptance. Leave the paid option out when the problem is not promotional, or when the content is something we refuse even when paid ({$restricted}).
+TEXT;
     }
 
     private function judging(): string
