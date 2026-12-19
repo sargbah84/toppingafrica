@@ -255,7 +255,10 @@ class BlogController extends Controller
         // Check for a published page first (or draft with preview token)
         $page = Page::where('slug', $slug)->first();
         if ($page) {
-            if (! $page->isPublished() && ! $request->hasValidSignature()) {
+            // The team can browse the tech showcase (and its filters) before it opens.
+            $teamPreview = $page->isTechTemplate() && TechProductController::canPreview($request->user());
+
+            if (! $page->isPublished() && ! $request->hasValidSignature() && ! $teamPreview) {
                 abort(404);
             }
 
@@ -269,6 +272,10 @@ class BlogController extends Controller
 
             if ($page->isCreatorsTemplate()) {
                 return $this->renderCreatorsPage($page, $request);
+            }
+
+            if ($page->isTechTemplate()) {
+                return app(TechProductController::class)->index($page, $request);
             }
 
             if ($page->isPromoteTemplate()) {

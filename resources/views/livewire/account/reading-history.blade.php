@@ -18,7 +18,18 @@
                     $isCreator = $view->viewable_type === \App\Models\Creator::class;
                 @endphp
 
-                @if($isCreator)
+                @if($viewable instanceof \App\Models\TechProduct)
+                    {{-- Showcase product card --}}
+                    <a href="{{ route('tech.show', $viewable->slug) }}"
+                       class="flex gap-4 p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-primary/30 hover:shadow-sm transition group">
+                        @include('tech.partials.logo', ['product' => $viewable, 'size' => 'w-16 h-16 sm:w-20 sm:h-20 text-2xl'])
+                        <div class="flex-1 min-w-0">
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300">Product</span>
+                            <h3 class="text-sm sm:text-base font-semibold text-gray-900 dark:text-white group-hover:text-primary transition-colors line-clamp-2 mt-1">{{ $viewable->name }}</h3>
+                            <p class="mt-1.5 text-xs text-gray-400 dark:text-gray-500">{{ $viewable->category }} &middot; {{ $viewable->country }} &middot; Visited {{ $view->viewed_at->diffForHumans() }}</p>
+                        </div>
+                    </a>
+                @elseif($isCreator)
                     {{-- Creator profile card --}}
                     <a href="{{ route('creators.show', $viewable->slug) }}"
                        class="flex gap-4 p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-primary/30 hover:shadow-sm transition group">

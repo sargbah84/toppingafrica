@@ -11,6 +11,9 @@ use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SponsoredArticleController;
+use App\Http\Controllers\TechProductClaimController;
+use App\Http\Controllers\TechProductController;
+use App\Livewire\EditOwnedTechProduct;
 use App\Livewire\SubmitCreatorProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -147,6 +150,18 @@ Route::post('/creators/{slug}/request-claim', [CreatorController::class, 'reques
     ->middleware('throttle:5,1')
     ->name('creators.request-claim');
 Route::post('/creators/{slug}/follow', [CreatorController::class, 'toggleFollow'])->middleware('auth')->name('creators.follow');
+
+// African Tech Showcase products. The listing itself is a CMS page (template `tech`).
+Route::get('/tech/{slug}', [TechProductController::class, 'show'])
+    ->where('slug', '[a-z0-9\-]+')
+    ->name('tech.show');
+
+// Founders claim their product, then keep its page up to date.
+Route::middleware(['auth.register', 'verified'])->where(['slug' => '[a-z0-9\-]+'])->group(function () {
+    Route::get('/tech/{slug}/claim', [TechProductClaimController::class, 'create'])->name('tech.claim');
+    Route::post('/tech/{slug}/claim', [TechProductClaimController::class, 'store'])->middleware('throttle:6,1')->name('tech.claim.store');
+});
+Route::get('/dashboard/tech/{product}/edit', EditOwnedTechProduct::class)->middleware(['auth', 'verified'])->whereNumber('product')->name('tech.edit');
 
 // Legacy account redirects — /my-account and its sub-pages were the
 // pre-refactor home for logged-in user content (Recently Viewed,

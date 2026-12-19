@@ -21,6 +21,7 @@ use App\Livewire\Admin\ContributorApplications;
 use App\Livewire\Admin\CreatorSubmissions;
 use App\Livewire\Admin\ManageCreators;
 use App\Livewire\Admin\ManagePromotions;
+use App\Livewire\Admin\ManageTechProducts;
 use App\Livewire\Admin\ManageTrends;
 use App\Livewire\Admin\Monitoring\ActivityLogs;
 use App\Livewire\Admin\Monitoring\JobMonitor;
@@ -103,6 +104,9 @@ Route::prefix('admin')
         Route::get('creators', ManageCreators::class)->name('creators.index');
         Route::get('creator-submissions', CreatorSubmissions::class)->name('creator-submissions.index');
         Route::get('contributors', ContributorApplications::class)->name('contributors.index');
+
+        // African Tech Showcase
+        Route::get('tech-products', ManageTechProducts::class)->name('tech-products.index');
 
         // Trends
         Route::get('trends', ManageTrends::class)->name('trends.index');

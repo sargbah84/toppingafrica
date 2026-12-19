@@ -189,6 +189,12 @@
                             <span class="ml-2 inline-block align-middle px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide rounded-full bg-primary text-white">{{ $creatorBadge }}</span>
                         @endif
                     </a>
+                    @if($techPage = \App\Models\Page::byTemplate('tech'))
+                        <a href="{{ url('/'.$techPage->slug) }}"
+                           class="block text-3xl font-black text-white hover:text-primary transition-colors leading-tight">
+                            Tech
+                        </a>
+                    @endif
                     @foreach($menuCategories as $cat)
                         <a href="{{ route('blog.category', $cat->slug) }}"
                            class="block text-3xl font-black text-white hover:text-primary transition-colors leading-tight">

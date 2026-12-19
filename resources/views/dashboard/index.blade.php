@@ -23,6 +23,8 @@
                 </div>
             @endif
 
+            @include('dashboard.partials.tech-products')
+
             {{-- Role-branched content:
                  - Creators see their claimed profile cards.
                  - Everyone else sees their Recently Viewed + Comments history. --}}

@@ -6,6 +6,7 @@ namespace App\Livewire\Account;
 
 use App\Models\Creator;
 use App\Models\Post;
+use App\Models\TechProduct;
 use App\Models\View as ViewRecord;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -43,6 +44,7 @@ class ReadingHistory extends Component
                     $morphTo->morphWith([
                         Post::class => ['author:id,name', 'categories:id,name,slug'],
                         Creator::class => ['socialLinks'],
+                        TechProduct::class => ['media'],
                     ]);
                 },
             ])
@@ -51,6 +53,8 @@ class ReadingHistory extends Component
             ->get()
             // Drop orphans (the related model has been deleted since the view was recorded).
             ->filter(fn ($view) => $view->viewable !== null)
+            // Showcase products that were taken down no longer have a page to link to.
+            ->reject(fn ($view) => $view->viewable instanceof TechProduct && ! $view->viewable->isPublished())
             // Dedupe by composite key — visiting the same page multiple times shows once.
             ->unique(fn ($view) => $view->viewable_type . ':' . $view->viewable_id)
             ->take($this->page * $this->perPage)

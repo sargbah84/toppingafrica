@@ -83,6 +83,13 @@ class Page extends Model
             'singleton' => true,
             'protected' => true,
         ],
+        'tech' => [
+            'label' => 'Tech Showcase',
+            'description' => 'Renders the African Tech Showcase. Optional intro copy is shown above. Only the team can see it while it is a draft.',
+            'dynamic' => true,
+            'singleton' => true,
+            'protected' => true,
+        ],
         'promote' => [
             'label' => 'Promote (Packages)',
             'description' => 'Renders the paid promotion packages, add-ons and FAQ. Optional content replaces the hero text. Prices live in config/promotions.php.',
@@ -141,6 +148,11 @@ class Page extends Model
     public function isCreatorsTemplate(): bool
     {
         return $this->template === 'creators';
+    }
+
+    public function isTechTemplate(): bool
+    {
+        return $this->template === 'tech';
     }
 
     public function isPromoteTemplate(): bool

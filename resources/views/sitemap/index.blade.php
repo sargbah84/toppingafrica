@@ -36,6 +36,16 @@
     </url>
     @endforeach
 
+    {{-- Tech showcase products --}}
+    @foreach($techProducts as $product)
+    <url>
+        <loc>{{ route('tech.show', $product->slug) }}</loc>
+        <lastmod>{{ $product->updated_at->toIso8601String() }}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    @endforeach
+
     {{-- Blog Posts --}}
     @foreach($posts as $post)
     <url>

@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\TechProduct;
 use App\Models\User;
 use Illuminate\Http\Response;
 
@@ -43,9 +44,15 @@ final class SitemapController extends Controller
             ->get()
             ->filter(fn (User $user) => $user->hasContributorProfile());
 
+        // Showcase products, once the showcase page is open.
+        $techProducts = $pages->contains('template', 'tech')
+            ? TechProduct::published()->orderBy('slug')->get(['slug', 'updated_at'])
+            : collect();
+
         $content = view('sitemap.index', [
             'pages' => $pages,
             'contributors' => $contributors,
+            'techProducts' => $techProducts,
             'posts' => $posts,
             'categories' => $categories,
             'tags' => $tags,

@@ -41,6 +41,8 @@ class DashboardController extends Controller
         return view('dashboard.index', [
             'user' => $user,
             'creators' => $creators,
+            'techProducts' => \App\Models\TechProduct::with('media')->where('user_id', $user->id)->orderBy('name')->get(),
+            'techClaims' => \App\Models\TechProductClaim::with('product')->where('user_id', $user->id)->where('status', 'pending')->get(),
             // A submitted profile still in review (the owner isn't a creator until it's approved).
             'profileInReview' => $user->claimedCreators()->whereIn('status', ['pending', 'changes_requested'])->latest()->first(),
         ]);
