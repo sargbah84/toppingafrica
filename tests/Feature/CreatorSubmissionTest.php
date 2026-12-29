@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\CreatorSubmissions;
 use App\Mail\CreatorSubmissionMail;
+use App\Models\Category;
 use App\Models\Creator;
 use App\Models\CreatorSubmission;
 use App\Models\Post;
@@ -13,6 +14,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -270,6 +272,61 @@ class CreatorSubmissionTest extends TestCase
         $this->assertNotNull($submission->fresh()->published_notified_at);
 
         $this->actingAs($user)->get('/dashboard/articles')->assertSee('Published')->assertSee('Boost it');
+    }
+
+    public function test_approve_and_publish_puts_the_post_live_and_emails_creator(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator, ['kind' => 'article']));
+        $submission = CreatorSubmission::sole();
+        $category = Category::create(['name' => 'Beauty', 'is_active' => true]);
+
+        $component = Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->assertSee('Approve & publish')
+            // Articles have no default category, so one must be chosen.
+            ->call('approveAndPublish')
+            ->assertHasErrors('categoryId');
+        $this->assertSame(0, Post::count());
+
+        $component->set('categoryId', (string) $category->id)
+            ->call('approveAndPublish')
+            ->assertHasNoErrors()
+            ->assertNoRedirect()
+            ->assertSet('openReference', '')
+            ->assertSee('View post');
+
+        $post = Post::sole();
+        $this->assertTrue($post->isPublished());
+        $this->assertNotEmpty($post->meta_description);
+        $this->assertTrue($post->creators->contains($creator));
+        $this->assertSame([$category->id], $post->categories->pluck('id')->all());
+        $this->assertSame('approved', $submission->fresh()->status);
+        Mail::assertSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'published' && $m->hasTo('ada@example.com'));
+
+        $this->get('/'.$post->slug)->assertOk();
+    }
+
+    public function test_failed_image_copy_leaves_a_draft_instead_of_publishing(): void
+    {
+        Mail::fake();
+        Storage::fake(config('media-library.disk_name'));
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator));
+        $submission = CreatorSubmission::sole();
+        $submission->addMediaFromString('x')->usingFileName('cover.txt')->toMediaCollection('images');
+        Storage::disk(config('media-library.disk_name'))->delete($submission->getFirstMedia('images')->getPathRelativeToRoot());
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->call('approveAndPublish')
+            ->assertRedirect(route('admin.blog.posts.edit', Post::sole()->id));
+
+        $this->assertSame('draft', Post::sole()->status);
+        Mail::assertNotSent(CreatorSubmissionMail::class, fn ($m) => $m->type === 'published');
     }
 
     public function test_declining_emails_the_note(): void

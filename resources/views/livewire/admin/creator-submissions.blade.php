@@ -4,6 +4,9 @@
     @if(session('success'))
         <div class="mb-4 rounded-md bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 text-sm text-green-700 dark:text-green-300">
             {{ session('success') }}
+            @if(session('published_url'))
+                <a href="{{ session('published_url') }}" target="_blank" rel="noopener" class="font-semibold underline">View post</a>
+            @endif
         </div>
     @endif
     @if(session('error'))
@@ -15,7 +18,7 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p class="text-sm text-gray-600 dark:text-gray-400">
             Free articles and press releases from creators with a live page ({{ config('creator-submissions.monthly_limit') }}/month each)
-            and approved contributors. Approving creates a draft post (linked to the creator, or under the contributor's byline); its outbound links render <code>rel="ugc nofollow"</code>.
+            and approved contributors. Approving creates a post (linked to the creator, or under the contributor's byline), live or as a draft; its outbound links render <code>rel="ugc nofollow"</code>.
         </p>
         <input wire:model.live.debounce.300ms="search" type="text" placeholder="Search submissions…"
                class="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm w-64">
@@ -191,9 +194,25 @@
                                           class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
                                 @error('reviewNote') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                             </div>
+                            <div>
+                                <label for="submission-category" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Category <span class="font-normal text-gray-500">(needed to publish)</span></label>
+                                <select id="submission-category" wire:model="categoryId"
+                                        class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                                    <option value="">Choose a category…</option>
+                                    @foreach($categories as $category)
+                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('categoryId') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
                             <div class="flex flex-wrap gap-3">
-                                <button wire:click="approve" wire:loading.attr="disabled"
+                                <button wire:click="approveAndPublish" wire:loading.attr="disabled"
+                                        wire:confirm="Publish this now and email the {{ $selected->creator_id ? 'creator' : 'contributor' }}?{{ $selected->getMedia('images')->isEmpty() ? ' It has no cover image.' : '' }}"
                                         class="inline-flex items-center px-4 py-2 rounded-md bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-500 disabled:opacity-60">
+                                    Approve &amp; publish
+                                </button>
+                                <button wire:click="approve" wire:loading.attr="disabled"
+                                        class="inline-flex items-center px-4 py-2 rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-60">
                                     Approve &amp; open as draft
                                 </button>
                                 <button wire:click="requestChanges" wire:loading.attr="disabled"
@@ -208,7 +227,7 @@
                                 </button>
                             </div>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
-                                Approving creates a draft post ({{ $selected->creator_id ? 'creator attached' : 'contributor byline' }}, cover image set{{ $selected->kind === 'press_release' ? ', filed under Press Releases' : '' }}) and opens the editor. The creator is emailed automatically when you publish it. Request changes emails your note with a link to edit and resubmit, without using another free slot.
+                                Approving creates a post ({{ $selected->creator_id ? 'creator attached' : 'contributor byline' }}, cover image set). Publish puts it live as submitted; open as draft takes you to the editor first. The {{ $selected->creator_id ? 'creator' : 'contributor' }} is emailed automatically when it goes live. Request changes emails your note with a link to edit and resubmit, without using another free slot.
                             </p>
                         </div>
                     @elseif($selected->status === 'approved' && $selected->post_id)

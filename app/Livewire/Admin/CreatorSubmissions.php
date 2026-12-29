@@ -11,9 +11,12 @@ use App\Models\CreatorSubmission;
 use App\Models\Post;
 use App\Services\Blog\ReadingTimeCalculator;
 use App\Services\Blog\SubmissionReviewService;
+use App\Support\SubmissionHtml;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -22,8 +25,9 @@ use Livewire\WithPagination;
 
 /**
  * Review queue for free creator articles / press releases. Approving turns
- * a submission into a draft post (creator attached, links ugc/nofollow)
- * and opens it in the editor; declining emails the creator a note.
+ * a submission into a post (creator attached, links ugc/nofollow), either
+ * published straight away or opened as a draft in the editor; declining
+ * emails the creator a note.
  */
 #[Layout('components.layouts.admin')]
 class CreatorSubmissions extends Component
@@ -43,6 +47,9 @@ class CreatorSubmissions extends Component
     public string $openReference = '';
 
     public string $reviewNote = '';
+
+    /** Category the post is filed under; required to publish without opening the editor. */
+    public string $categoryId = '';
 
     public function mount(): void
     {
@@ -68,6 +75,9 @@ class CreatorSubmissions extends Component
 
         $this->openReference = $submission?->reference ?? '';
         $this->reviewNote = (string) $submission?->review_note;
+        $this->categoryId = $submission?->kind === 'press_release'
+            ? (string) Category::active()->where('slug', self::PRESS_RELEASE_CATEGORY)->value('id')
+            : '';
         $this->loadAiReview($submission);
         $this->resetValidation();
     }
@@ -95,6 +105,48 @@ class CreatorSubmissions extends Component
             return redirect()->route('admin.blog.posts.edit', $submission->post_id);
         }
 
+        $this->createDraft($submission);
+
+        return redirect()->route('admin.blog.posts.edit', $submission->post_id);
+    }
+
+    /** Creates the post and puts it live without a stop in the editor. */
+    public function approveAndPublish(): mixed
+    {
+        $submission = $this->current();
+
+        if ($submission->post_id) {
+            return redirect()->route('admin.blog.posts.edit', $submission->post_id);
+        }
+
+        $this->validate(
+            ['categoryId' => ['required', Rule::exists('categories', 'id')->where('is_active', true)]],
+            ['categoryId.required' => 'Choose a category to publish this under.'],
+        );
+
+        // Don't put a post live with missing images: leave the draft for the editor to fix.
+        if (! $this->createDraft($submission)) {
+            return redirect()->route('admin.blog.posts.edit', $submission->post_id);
+        }
+
+        $post = $submission->post()->firstOrFail();
+        $post->update(['meta_description' => Str::limit(Str::squish(SubmissionHtml::text($submission->body)), 155, '…', preserveWords: true)]);
+        $post->publish(); // emails the creator
+
+        activity()->performedOn($submission)->log("Published creator submission {$submission->reference} as post #{$post->id}");
+
+        session()->flash('success', "Published “{$post->title}”.");
+        session()->flash('published_url', route('blog.show', $post->slug));
+        $this->close();
+
+        return null;
+    }
+
+    /** Turns the submission into a draft post. Returns false if its images could not be copied. */
+    protected function createDraft(CreatorSubmission $submission): bool
+    {
+        $imagesCopied = true;
+
         $post = DB::transaction(function () use ($submission) {
             $post = Post::create([
                 // Contributor pieces carry the contributor's own byline;
@@ -112,11 +164,10 @@ class CreatorSubmissions extends Component
                 $post->creators()->syncWithoutDetaching([$submission->creator_id]);
             }
 
-            // Press releases are filed under their own category; articles are
-            // categorised by the editor like any other post.
-            if ($submission->kind === 'press_release'
-                && $categoryId = Category::where('slug', self::PRESS_RELEASE_CATEGORY)->value('id')) {
-                $post->categories()->syncWithoutDetaching([$categoryId]);
+            // Press releases default to their own category (see open()); for
+            // articles the editor picks one here or in the post editor.
+            if ($category = Category::active()->find($this->categoryId)) {
+                $post->categories()->sync([$category->id]);
             }
 
             $submission->forceFill([
@@ -149,12 +200,13 @@ class CreatorSubmissions extends Component
             }
         } catch (\Throwable $e) {
             Log::error('Creator submission image copy failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
+            $imagesCopied = false;
             session()->flash('error', 'Draft created, but the images could not be copied. Add them in the editor.');
         }
 
         activity()->performedOn($submission)->log("Approved creator submission {$submission->reference} as draft post #{$post->id}");
 
-        return redirect()->route('admin.blog.posts.edit', $post->id);
+        return $imagesCopied;
     }
 
     /** Sends the submission back to the creator with the note; they edit and resubmit it. */
@@ -251,6 +303,7 @@ class CreatorSubmissions extends Component
         return view('livewire.admin.creator-submissions', [
             'submissions' => $submissions,
             'counts' => $counts,
+            'categories' => $this->openReference !== '' ? Category::active()->orderBy('name')->get(['id', 'name']) : collect(),
             'selected' => $this->openReference !== ''
                 ? CreatorSubmission::with(['creator', 'user', 'post', 'media', 'reviewer'])->where('reference', $this->openReference)->first()
                 : null,
