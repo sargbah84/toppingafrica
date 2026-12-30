@@ -154,7 +154,7 @@
                                         }
                                     @endphp
                                     <button type="button"
-                                        wire:click="selectTitle('{{ addslashes($suggestion['title']) }}')"
+                                        wire:click="selectTitle(@js($suggestion['title']))"
                                         class="w-full px-4 py-3 text-left transition group {{ $isUsed ? 'bg-gray-50 dark:bg-gray-800 opacity-60' : 'hover:bg-indigo-50 dark:hover:bg-indigo-900/20' }}">
                                         <div class="flex items-start justify-between">
                                             <div class="flex-1 pr-4">

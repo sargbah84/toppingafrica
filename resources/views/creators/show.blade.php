@@ -5,27 +5,16 @@
 >
 
 @push('schema')
-<script type="application/ld+json">
-{
-    "@@context": "https://schema.org",
-    "@@type": "Person",
-    "name": "{{ $creator->name }}",
-    "description": "{{ Str::limit($creator->bio, 200) }}",
-    "nationality": {
-        "@@type": "Country",
-        "name": "{{ $creator->country }}"
-    },
-    "url": "{{ url($creator->public_url) }}",
-    @if($creator->profile_image_url)
-    "image": "{{ $creator->profile_image_url }}",
-    @endif
-    "sameAs": [
-        @foreach($creator->socialLinks as $link)
-            "{{ $link->url }}"{{ !$loop->last ? ',' : '' }}
-        @endforeach
-    ]
-}
-</script>
+<script type="application/ld+json">{!! json_encode(array_filter([
+    '@'.'context' => 'https://schema.org',
+    '@'.'type' => 'Person',
+    'name' => $creator->name,
+    'description' => Str::limit((string) $creator->bio, 200),
+    'nationality' => ['@'.'type' => 'Country', 'name' => $creator->country],
+    'url' => url($creator->public_url),
+    'image' => $creator->profile_image_url,
+    'sameAs' => $creator->socialLinks->pluck('url')->values()->all(),
+]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
 @endpush
 
 @php

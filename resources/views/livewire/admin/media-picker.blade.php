@@ -204,7 +204,7 @@
                                     @foreach ($pexelsResults as $photo)
                                         <div class="group relative aspect-square rounded-lg overflow-hidden">
                                             <button
-                                                wire:click="downloadAndSelect('{{ $photo['url'] }}', 'Photo by {{ addslashes($photo['photographer']) }} on Pexels')"
+                                                wire:click="downloadAndSelect(@js($photo['url']), @js('Photo by '.$photo['photographer'].' on Pexels'))"
                                                 class="w-full h-full border-2 rounded-lg overflow-hidden transition-all
                                                     {{ $selectedImageUrl !== null && $selectedImageUrl === ($photo['s3_url'] ?? '') ? 'border-indigo-500 ring-2 ring-indigo-500/30' : 'border-transparent hover:border-gray-300 dark:hover:border-gray-600' }}"
                                             >
@@ -290,7 +290,7 @@
                                     @foreach ($googleResults as $image)
                                         <div class="group relative aspect-square rounded-lg overflow-hidden">
                                             <button
-                                                wire:click="downloadAndSelect('{{ $image['url'] }}', 'Source: {{ addslashes($image['context_url'] ?? '') }}')"
+                                                wire:click="downloadAndSelect(@js($image['url']), @js('Source: '.($image['context_url'] ?? '')))"
                                                 class="w-full h-full border-2 rounded-lg overflow-hidden transition-all border-transparent hover:border-gray-300 dark:hover:border-gray-600"
                                             >
                                                 <img src="{{ $image['thumb'] }}" alt="{{ $image['title'] }}" class="w-full h-full object-cover" loading="lazy" />
