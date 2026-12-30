@@ -13,13 +13,22 @@ new class extends Component
     public string $password_confirmation = '';
 
     /**
+     * People who signed up with Google have no password yet, so they can set
+     * one without entering a current one.
+     */
+    public function hasPassword(): bool
+    {
+        return (bool) Auth::user()?->password;
+    }
+
+    /**
      * Update the password for the currently authenticated user.
      */
     public function updatePassword(): void
     {
         try {
             $validated = $this->validate([
-                'current_password' => ['required', 'string', 'current_password'],
+                'current_password' => $this->hasPassword() ? ['required', 'string', 'current_password'] : ['nullable'],
                 'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             ]);
         } catch (ValidationException $e) {
@@ -41,20 +50,24 @@ new class extends Component
 <section>
     <header>
         <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-            {{ __('Update Password') }}
+            {{ $this->hasPassword() ? __('Update Password') : __('Set a Password') }}
         </h2>
 
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Ensure your account is using a long, random password to stay secure.') }}
+            {{ $this->hasPassword()
+                ? __('Ensure your account is using a long, random password to stay secure.')
+                : __('You sign in with Google. Set a password if you also want to sign in with your email address.') }}
         </p>
     </header>
 
     <form wire:submit="updatePassword" class="mt-6 space-y-6">
+        @if ($this->hasPassword())
         <div>
             <x-input-label for="update_password_current_password" :value="__('Current Password')" />
             <x-text-input wire:model="current_password" id="update_password_current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
             <x-input-error :messages="$errors->get('current_password')" class="mt-2" />
         </div>
+        @endif
 
         <div>
             <x-input-label for="update_password_password" :value="__('New Password')" />

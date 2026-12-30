@@ -47,4 +47,27 @@ class PasswordUpdateTest extends TestCase
             ->assertHasErrors(['current_password'])
             ->assertNoRedirect();
     }
+
+    public function test_google_accounts_can_set_a_first_password_then_need_it_to_change_it(): void
+    {
+        $user = User::factory()->create(['password' => null, 'provider' => 'google', 'provider_id' => '1']);
+        $this->actingAs($user);
+
+        $form = Volt::test('profile.update-password-form')
+            ->assertSee('Set a Password')->assertDontSee('Current Password')
+            ->set('password', 'first-password')
+            ->set('password_confirmation', 'first-password')
+            ->call('updatePassword')
+            ->assertHasNoErrors()
+            ->assertSee('Current Password');
+
+        $this->assertTrue(Hash::check('first-password', $user->refresh()->password));
+
+        $form->set('password', 'second-password')
+            ->set('password_confirmation', 'second-password')
+            ->call('updatePassword')
+            ->assertHasErrors('current_password');
+
+        $this->assertTrue(Hash::check('first-password', $user->refresh()->password));
+    }
 }
