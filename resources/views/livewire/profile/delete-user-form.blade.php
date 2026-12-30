@@ -62,7 +62,7 @@ new class extends Component
         </h2>
 
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Your login, personal details and contributor profile will be permanently deleted, along with any articles or releases that aren\'t published yet. Any creator page you own will be taken offline. Published articles stay on the site, credited to "Former contributor". We keep records of paid orders, and newsletter subscriptions are separate.') }}
+            {{ __('Your login, personal details and contributor profile will be permanently deleted, along with any articles or releases that aren\'t published yet. Any creator page you own will be taken offline. Published articles stay on the site, credited to "Former contributor", and your comments stay without your name. We keep records of paid orders, and newsletter subscriptions are separate.') }}
         </p>
     </header>
 

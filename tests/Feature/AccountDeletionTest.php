@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class AccountDeletionTest extends TestCase
@@ -123,6 +124,54 @@ class AccountDeletionTest extends TestCase
             ->set('email', $user->email)->call('deleteUser')->assertHasErrors('password');
 
         $this->assertFalse($user->fresh()->trashed());
+    }
+
+    public function test_deleting_a_user_in_the_admin_erases_their_details_too(): void
+    {
+        $user = User::factory()->create(['name' => 'Kofi Mensah', 'email' => 'kofi@example.com']);
+        $post = $this->makePost($user, 'Written by Kofi');
+
+        $this->actingAs($this->admin())
+            ->delete(route('admin.users.destroy', $user))->assertRedirect(route('admin.users.index'));
+
+        $row = User::withTrashed()->find($user->id);
+        $this->assertTrue($row->trashed());
+        $this->assertStringNotContainsString('Kofi', $row->toJson());
+        $this->assertSame('Former contributor', $post->fresh()->byline['name']);
+    }
+
+    public function test_only_a_super_admin_can_delete_a_super_admin(): void
+    {
+        $staff = User::factory()->create(['is_staff' => true]);
+        $staff->givePermissionTo(Permission::findOrCreate('manage users'));
+        $admins = User::factory()->count(2)->create(['is_super_admin' => true]);
+
+        $this->actingAs($staff)->delete(route('admin.users.destroy', $admins[0]))->assertSessionHas('error');
+
+        $this->assertNotNull($admins[0]->fresh());
+        $this->assertFalse($admins[0]->fresh()->trashed());
+    }
+
+    public function test_names_cannot_break_out_into_scripts(): void
+    {
+        $name = "Eve');alert(1);//</script><script>alert(2)</script>";
+        $author = User::factory()->create(['name' => $name]);
+        $post = $this->makePost($author, 'Hello</script><script>alert(3)</script>');
+
+        $page = html_entity_decode($this->actingAs($this->admin())
+            ->get(route('admin.users.index'))->assertOk()->getContent(), ENT_QUOTES);
+        $this->assertStringNotContainsString("confirm('Impersonate Eve')", $page);
+
+        $this->get(route('blog.show', $post->slug))->assertOk()
+            ->assertDontSee('<script>alert(', false);
+    }
+
+    private function admin(): User
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $admin->givePermissionTo(Permission::findOrCreate('manage users'));
+
+        return $admin;
     }
 
     private function deleteAccount(User $user): void

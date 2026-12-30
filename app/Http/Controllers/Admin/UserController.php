@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AccountEraser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -154,14 +155,19 @@ class UserController extends Controller
     }
 
     /**
-     * Soft delete the specified user.
+     * Permanently delete the specified user, same as when they delete it themselves.
      */
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user, AccountEraser $eraser): RedirectResponse
     {
         // Prevent deleting self
         if ($user->id === $request->user()->id) {
             return redirect()->route('admin.users.index')
                 ->with('error', 'You cannot delete your own account.');
+        }
+
+        if ($user->is_super_admin && ! $request->user()->is_super_admin) {
+            return redirect()->route('admin.users.index')
+                ->with('error', 'Only a super admin can delete a super admin.');
         }
 
         // Prevent deleting the last super admin
@@ -173,7 +179,7 @@ class UserController extends Controller
             }
         }
 
-        $user->delete();
+        $eraser->erase($user);
 
         return redirect()->route('admin.users.index')
             ->with('success', 'User deleted successfully.');

@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * Deletes an account at its owner's request: personal details go for good and
+ * Deletes an account, for its owner or from the admin users page: personal details go for good and
  * the email address can sign up again. The emptied row stays (soft-deleted)
  * because hard-deleting it would cascade to the user's published posts, which
  * are kept and credited to a generic author (see Post::byline). Orders are

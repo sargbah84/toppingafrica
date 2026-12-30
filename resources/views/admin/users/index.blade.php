@@ -114,7 +114,7 @@
                                         <form method="POST" action="{{ route('admin.users.impersonate', $user) }}" x-data>
                                             @csrf
                                             <button type="button"
-                                                    @click="window.tcModal.confirm('Impersonate {{ $user->name }}? You will be logged in as this user.', {confirmText:'Impersonate'}).then(ok => ok && $el.closest('form').submit())"
+                                                    @click="window.tcModal.confirm(@js('Impersonate '.$user->name.'? You will be logged in as this user.'), {confirmText:'Impersonate'}).then(ok => ok && $el.closest('form').submit())"
                                                     class="text-amber-600 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300">Impersonate</button>
                                         </form>
                                     @endif
@@ -123,7 +123,7 @@
                                             @csrf
                                             @method('DELETE')
                                             <button type="button"
-                                                    @click="window.tcModal.confirm('Are you sure you want to delete this user?', {variant:'danger', confirmText:'Delete'}).then(ok => ok && $el.closest('form').submit())"
+                                                    @click="window.tcModal.confirm(@js('Permanently delete '.$user->name.'? Their login, personal details, contributor profile and unpublished submissions are erased, and any creator page they own goes offline. Published posts stay, credited to a generic author. This cannot be undone.'), {variant:'danger', confirmText:'Delete'}).then(ok => ok && $el.closest('form').submit())"
                                                     class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300">Delete</button>
                                         </form>
                                     @endif
