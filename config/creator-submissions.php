@@ -5,8 +5,8 @@
 | Free creator submissions
 |--------------------------------------------------------------------------
 |
-| Creators who own a published creator page can submit articles and press
-| releases for free. Every one is reviewed by an editor. Once the monthly
+| Creators who own a published creator page can submit articles and
+| releases (announcing their own new work) for free. Every one is reviewed by an editor. Once the monthly
 | allowance is used, the form points them at the paid Sponsored Article.
 |
 */
@@ -26,7 +26,17 @@ return [
 
     'kinds' => [
         'article' => 'Article',
-        'press_release' => 'Press release',
+        'release' => 'Release',
+    ],
+
+    // What a release can be, and the button that opens it.
+    'release_types' => [
+        'music' => ['label' => 'Music', 'action' => 'Listen'],
+        'video' => ['label' => 'Film & video', 'action' => 'Watch'],
+        'product' => ['label' => 'Product or app', 'action' => 'Try it'],
+        'book' => ['label' => 'Book', 'action' => 'Get it'],
+        'event' => ['label' => 'Event', 'action' => 'Details'],
+        'other' => ['label' => 'Other', 'action' => 'See more'],
     ],
 
     // Editorial policy the AI review assistant checks submissions against.
@@ -41,7 +51,7 @@ return [
         'politics' => 'No partisan political campaigning, and nothing that inflames ethnic, religious or political conflict. Topping Africa focuses on positive stories about innovation, business, culture and creators.',
         'quality' => 'Readable, publishable English with a clear headline. Minor typos and style are fine (editors fix those); unreadable, machine-spun or keyword-stuffed text is not.',
         'images' => 'Images are relevant to the story and look owned by or licensed to the submitter. A cover that is mostly an advert or promotional flyer is a minor issue, not a blocker.',
-        'links' => 'At most 2 links, to the submitter\'s own channels or directly relevant pages. No affiliate, gambling, adult or link-farm URLs.',
+        'links' => 'At most 2 links (plus the release link, for a release), to the submitter\'s own channels or directly relevant pages. No affiliate, gambling, adult or link-farm URLs.',
     ],
 
 ];

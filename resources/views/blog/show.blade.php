@@ -128,6 +128,19 @@
                     <hr class="border-gray-200 dark:border-gray-700 mb-8">
                 @endif
 
+                @if($release?->release_type)
+                    <div class="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 dark:border-gray-700 p-5">
+                        <div>
+                            <p class="text-sm font-semibold text-primary">{{ $release->release_type_label }}</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-300">{{ $release->release_date_label }}</p>
+                        </div>
+                        @if($release->release_url)
+                            <a href="{{ $release->release_url }}" target="_blank" rel="ugc nofollow noopener"
+                               class="inline-flex items-center px-5 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-hover transition-colors">{{ $release->release_action }}</a>
+                        @endif
+                    </div>
+                @endif
+
                 <div class="prose prose-lg dark:prose-invert max-w-none
                             prose-headings:font-bold prose-headings:text-gray-900 dark:prose-headings:text-white
                             prose-p:text-gray-700 dark:prose-p:text-gray-300 prose-p:leading-relaxed

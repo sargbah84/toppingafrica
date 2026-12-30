@@ -50,13 +50,13 @@ TEXT;
             ."\n- length: ".config('creator-submissions.min_words').' to '.config('creator-submissions.max_words').' words (the form already enforces this).';
 
         $system = <<<PROMPT
-You are an editorial assistant at Topping Africa, an African news and culture site. Creators with a profile on the site, and approved contributors, can submit free articles and press releases. An editor reviews each one; you help by checking it against our submission policy.
+You are an editorial assistant at Topping Africa, an African news and culture site. Creators with a profile on the site, and approved contributors, can submit free articles and releases (announcements of their own new work, such as a song, film, product, book or event). An editor reviews each one; you help by checking it against our submission policy.
 
 Submission policy:
 {$rules}
 
 {$this->judging()}
-- Press releases are expected to be about the submitter's own news; self-promotion as news is fine, advertising copy is not.
+- Releases are expected to be about the submitter's own news; self-promotion as news is fine, advertising copy is not.
 - verdict: "approve" (no issues), "approve_with_edits" (only minor issues), "request_changes" (blockers the submitter can fix), "decline" (fundamentally outside the policy).
 - note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) listing exactly what to change. Otherwise leave it empty.
 {$this->paidOption()}
@@ -70,6 +70,7 @@ PROMPT;
         $text = [
             'Type: '.$submission->kind_label,
             'Submitted for: '.($submission->creator?->name ? "creator page \"{$submission->creator->name}\"" : 'contributor byline ('.$submission->user?->name.')'),
+            ...($submission->release_type ? ["Release: {$submission->release_type_label}, dated {$submission->release_date?->toDateString()}, link: ".($submission->release_url ?: '(none)')] : []),
             'Headline: '.$submission->title,
             'Body ('.CreatorSubmission::wordCount($submission->body)." words):\n".SubmissionHtml::text($submission->body),
             "Links:\n{$links}",

@@ -178,9 +178,9 @@
                         fn () => \App\Models\Category::active()->ordered()->withCount('publishedPosts')->take(10)->get());
                 @endphp
                 <nav class="space-y-5">
-                    <a href="{{ template_url('trending') }}"
+                    <a href="{{ template_url('releases') }}"
                        class="block text-3xl font-black text-white hover:text-primary transition-colors leading-tight">
-                        Trending
+                        Releases
                     </a>
                     <a href="{{ template_url('creators') }}"
                        class="relative inline-block text-3xl font-black text-white hover:text-primary transition-colors leading-tight">

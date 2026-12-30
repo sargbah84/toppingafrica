@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Mail\CreatorSubmissionMail;
 use App\Models\Concerns\HasAiReview;
 use App\Support\SubmissionHtml;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
@@ -17,7 +18,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
- * A free article or press release submitted by a creator who owns a live
+ * A free article or release (new work being announced) submitted by a creator who owns a live
  * creator page, or by an approved contributor (no creator page; published
  * under their own byline). Editors review it; approving turns it into a
  * draft post.
@@ -38,6 +39,9 @@ class CreatorSubmission extends Model implements HasMedia
         'user_id',
         'creator_id',
         'kind',
+        'release_type',
+        'release_date',
+        'release_url',
         'title',
         'body',
         'links',
@@ -52,13 +56,17 @@ class CreatorSubmission extends Model implements HasMedia
 
     protected $casts = [
         'links' => 'array',
+        'release_date' => 'date',
         'reviewed_at' => 'datetime',
         'published_notified_at' => 'datetime',
     ];
 
     protected function aiReviewedFields(): array
     {
-        return ['creator_id', 'kind', 'title', 'body', 'links', 'notes'];
+        $fields = ['creator_id', 'kind', 'title', 'body', 'links', 'notes'];
+
+        // Only added for releases, so stored reviews of articles stay current.
+        return $this->isRelease() ? [...$fields, 'release_type', 'release_date', 'release_url'] : $fields;
     }
 
     protected static function booted(): void
@@ -148,6 +156,42 @@ class CreatorSubmission extends Model implements HasMedia
     public function isContributorPiece(): bool
     {
         return $this->creator_id === null;
+    }
+
+    public function isRelease(): bool
+    {
+        return $this->kind === 'release';
+    }
+
+    /** Releases the public can open, most recently published first. */
+    public function scopeLiveReleases(Builder $query): Builder
+    {
+        return $query->where('kind', 'release')
+            ->whereHas('post', fn ($q) => $q->published())
+            ->whereHas('creator', fn ($q) => $q->whereIn('status', ['published', 'claimed']))
+            ->with(['post.media', 'creator.media'])
+            ->orderByDesc(Post::select('published_at')->whereColumn('posts.id', 'creator_submissions.post_id'))
+            ->orderByDesc('id');
+    }
+
+    /** Releases from before types existed have none. */
+    public function getReleaseTypeLabelAttribute(): string
+    {
+        return config("creator-submissions.release_types.{$this->release_type}.label", 'Release');
+    }
+
+    /** Text of the button that opens the release, e.g. "Listen". */
+    public function getReleaseActionAttribute(): string
+    {
+        return config("creator-submissions.release_types.{$this->release_type}.action", 'See more');
+    }
+
+    /** "Out Jan 5, 2027" while it is still to come, otherwise just the date. */
+    public function getReleaseDateLabelAttribute(): string
+    {
+        $date = $this->release_date ?? $this->post?->published_at ?? $this->created_at;
+
+        return ($date->isFuture() ? 'Out ' : '').$date->format('M j, Y');
     }
 
     public function getKindLabelAttribute(): string

@@ -109,7 +109,7 @@ class CreatorSubmissionMail extends Mailable
                     'Share it with your audience! Want more people to see it? We can pin it on our homepage, feature it, and share it on our social pages. See the <a href="'.e(template_url('promote')).'">promotion packages</a>.',
                 ],
                 $s->post ? route('blog.show', $s->post->slug) : route('dashboard.articles'),
-                'Read your article',
+                $s->isRelease() ? 'See your release' : 'Read your article',
             ],
         };
 

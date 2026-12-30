@@ -420,6 +420,17 @@
         </div>
     </div>
 
+    @if($releases->isNotEmpty())
+        <div class="mt-12">
+            <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Releases</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                @foreach($releases as $release)
+                    @include('releases.partials.card', ['release' => $release, 'hideCreator' => true])
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     @if(isset($featuredPosts) && $featuredPosts->isNotEmpty())
         <div class="mt-12">
             <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">

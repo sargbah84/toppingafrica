@@ -34,7 +34,7 @@ class Page extends Model
      *               route dispatches to a custom renderer when one of these
      *               templates is detected.
      * `singleton` – only one published page may use this template at a time.
-     *               Used for the canonical built-in sections (trending,
+     *               Used for the canonical built-in sections (releases,
      *               creators) so internal links can resolve unambiguously
      *               via Page::byTemplate().
      * `protected` – the page row cannot be deleted from the admin panel
@@ -69,9 +69,9 @@ class Page extends Model
             'singleton' => false,
             'protected' => false,
         ],
-        'trending' => [
-            'label' => 'Trending',
-            'description' => 'Renders the dynamic trending dashboard. Optional intro copy is shown above.',
+        'releases' => [
+            'label' => 'Releases',
+            'description' => 'Lists new work announced by creators. Optional intro copy is shown above.',
             'dynamic' => true,
             'singleton' => true,
             'protected' => true,
@@ -140,9 +140,9 @@ class Page extends Model
         return $this->template === 'blog';
     }
 
-    public function isTrendingTemplate(): bool
+    public function isReleasesTemplate(): bool
     {
-        return $this->template === 'trending';
+        return $this->template === 'releases';
     }
 
     public function isCreatorsTemplate(): bool

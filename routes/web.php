@@ -28,20 +28,16 @@ Route::get('/feed', [BlogController::class, 'feed'])->name('blog.feed');
 Route::get('/category/{slug}', [BlogController::class, 'category'])->name('blog.category');
 Route::get('/tag/{slug}', [BlogController::class, 'tag'])->name('blog.tag');
 
-// Built-in section pages (Trending, Creators) are now CMS pages backed by
+// Built-in section pages (Releases, Creators) are now CMS pages backed by
 // templates. The catch-all `/{slug}` route at the bottom of this file
-// dispatches them to BlogController::renderTrendingPage / renderCreatorsPage.
+// dispatches them to BlogController::show.
 //
-// We keep the legacy route names alive as redirects so every internal call
-// to route('trending') / route('creators.index') (sitemap, schema markup,
+// We keep the legacy route name alive as a redirect so every internal call
+// to route('creators.index') (sitemap, schema markup,
 // homepage carousel, footer, etc.) automatically follows the canonical slug
 // the admin has chosen — even after a slug rename.
-Route::get('/_trending-redirect', function (Request $request) {
-    $target = template_url('trending', '/');
-    $qs = $request->getQueryString();
-
-    return redirect($qs ? $target.(str_contains($target, '?') ? '&' : '?').$qs : $target);
-})->name('trending');
+// The Trending page was replaced by Releases.
+Route::get('/trending', fn () => redirect(template_url('releases', '/'), 301));
 
 Route::get('/_creators-redirect', function (Request $request) {
     $target = template_url('creators', '/');
@@ -80,7 +76,7 @@ Route::middleware('auth')->group(function () {
             ->name('sponsored.update');
     });
 
-    // Free articles / press releases from creators with a live page.
+    // Free articles / releases from creators with a live page.
     Route::get('/dashboard/articles', [CreatorSubmissionController::class, 'index'])->name('dashboard.articles');
     Route::middleware('verified')->group(function () {
         Route::get('/dashboard/articles/new', [CreatorSubmissionController::class, 'create'])->name('creator-submissions.create');

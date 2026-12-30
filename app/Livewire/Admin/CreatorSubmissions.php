@@ -24,7 +24,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Review queue for free creator articles / press releases. Approving turns
+ * Review queue for free creator articles / releases. Approving turns
  * a submission into a post (creator attached, links ugc/nofollow), either
  * published straight away or opened as a draft in the editor; declining
  * emails the creator a note.
@@ -35,7 +35,8 @@ class CreatorSubmissions extends Component
     use RunsAiReview;
     use WithPagination;
 
-    public const PRESS_RELEASE_CATEGORY = 'press-releases';
+    /** The "Releases" category; its slug predates the name. */
+    public const RELEASE_CATEGORY = 'press-releases';
 
     #[Url]
     public string $filter = 'pending';
@@ -75,8 +76,8 @@ class CreatorSubmissions extends Component
 
         $this->openReference = $submission?->reference ?? '';
         $this->reviewNote = (string) $submission?->review_note;
-        $this->categoryId = $submission?->kind === 'press_release'
-            ? (string) Category::active()->where('slug', self::PRESS_RELEASE_CATEGORY)->value('id')
+        $this->categoryId = $submission?->isRelease()
+            ? (string) Category::active()->where('slug', self::RELEASE_CATEGORY)->value('id')
             : '';
         $this->loadAiReview($submission);
         $this->resetValidation();
@@ -164,7 +165,7 @@ class CreatorSubmissions extends Component
                 $post->creators()->syncWithoutDetaching([$submission->creator_id]);
             }
 
-            // Press releases default to their own category (see open()); for
+            // Releases default to their own category (see open()); for
             // articles the editor picks one here or in the post editor.
             if ($category = Category::active()->find($this->categoryId)) {
                 $post->categories()->sync([$category->id]);

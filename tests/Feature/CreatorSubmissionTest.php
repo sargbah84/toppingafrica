@@ -53,7 +53,10 @@ class CreatorSubmissionTest extends TestCase
     {
         return $overrides + [
             'creator_id' => $creator->id,
-            'kind' => 'press_release',
+            'kind' => 'release',
+            'release_type' => 'music',
+            'release_date' => now()->subDay()->toDateString(),
+            'release_url' => 'https://open.spotify.com/album/ep',
             'title' => 'Ada Beats drops new Afrobeats EP',
             'body' => "Accra producer Ada Beats released a new EP today.\n\n".trim(str_repeat('word ', 200)),
             'links' => [
@@ -258,7 +261,7 @@ class CreatorSubmissionTest extends TestCase
         $this->assertFalse($post->is_sponsored);
         $this->assertSame('draft', $post->status);
         $this->assertTrue($post->creators->contains($creator));
-        // The payload is a press release, so it's filed under Press Releases.
+        // The payload is a release, so it's filed under Releases.
         $this->assertSame(['press-releases'], $post->categories->pluck('slug')->all());
 
         // Outbound links are ugc/nofollow.

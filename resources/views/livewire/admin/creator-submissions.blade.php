@@ -17,7 +17,7 @@
 
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p class="text-sm text-gray-600 dark:text-gray-400">
-            Free articles and press releases from creators with a live page ({{ config('creator-submissions.monthly_limit') }}/month each)
+            Free articles and releases from creators with a live page ({{ config('creator-submissions.monthly_limit') }}/month each)
             and approved contributors. Approving creates a post (linked to the creator, or under the contributor's byline), live or as a draft; its outbound links render <code>rel="ugc nofollow"</code>.
         </p>
         <input wire:model.live.debounce.300ms="search" type="text" placeholder="Search submissions…"
@@ -120,6 +120,15 @@
                         <dd class="col-span-2 text-gray-900 dark:text-white">
                             {{ $selected->user?->name }} · <a href="mailto:{{ $selected->user?->email }}" class="text-indigo-600 dark:text-indigo-400 hover:underline">{{ $selected->user?->email }}</a>
                         </dd>
+                        @if($selected->release_type)
+                            <dt class="text-gray-500 dark:text-gray-400">Release</dt>
+                            <dd class="col-span-2 text-gray-900 dark:text-white">
+                                {{ $selected->release_type_label }} · {{ $selected->release_date_label }}
+                                @if($selected->release_url)
+                                    <a href="{{ $selected->release_url }}" target="_blank" rel="noopener nofollow" class="block text-indigo-600 dark:text-indigo-400 hover:underline break-all">{{ $selected->release_url }}</a>
+                                @endif
+                            </dd>
+                        @endif
                         <dt class="text-gray-500 dark:text-gray-400">Links</dt>
                         <dd class="col-span-2 space-y-1">
                             @forelse($selected->links ?? [] as $link)

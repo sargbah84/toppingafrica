@@ -1,6 +1,6 @@
 <x-layouts.blog
-    title="Submit an article or press release"
-    :metaDescription="'Submit an article or press release about your work to Topping Africa.'"
+    title="Submit an article or release"
+    :metaDescription="'Submit an article or release about your work to Topping Africa.'"
     :noindex="true"
 >
 
@@ -8,7 +8,7 @@
     <a href="{{ route('dashboard.articles') }}" class="inline-flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 hover:text-primary mb-4">
         &larr; My articles
     </a>
-    <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-2">Submit an article or press release</h1>
+    <h1 class="text-2xl md:text-3xl font-black text-gray-900 dark:text-white mb-2">Submit an article or release</h1>
 
     @if($limit === 0)
         <div class="max-w-2xl rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6">

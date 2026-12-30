@@ -251,15 +251,15 @@ class ContributorProgramTest extends TestCase
         $this->assertSame('1 min read', (new Post(['reading_time' => 0]))->formatted_reading_time);
     }
 
-    public function test_contributors_cannot_submit_press_releases_under_their_own_byline(): void
+    public function test_contributors_cannot_submit_releases_under_their_own_byline(): void
     {
         Mail::fake();
         $user = $this->approvedContributor();
 
-        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertDontSee('value="press_release"', false);
+        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertDontSee('value="release"', false);
 
-        $this->actingAs($user)->post('/dashboard/articles', $this->article(['kind' => 'press_release']))
-            ->assertSessionHasErrors(['kind' => 'Contributors can submit articles only. Press releases are for creator pages.']);
+        $this->actingAs($user)->post('/dashboard/articles', $this->article(['kind' => 'release', 'release_type' => 'music', 'release_date' => now()->toDateString()]))
+            ->assertSessionHasErrors(['kind' => 'Contributors can submit articles only. Releases are for creator pages.']);
 
         $this->assertSame(0, CreatorSubmission::count());
     }

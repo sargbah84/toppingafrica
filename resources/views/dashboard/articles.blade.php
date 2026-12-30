@@ -1,6 +1,6 @@
 <x-layouts.blog
     title="My articles"
-    :metaDescription="'Your article and press release submissions on Topping Africa.'"
+    :metaDescription="'Your article and release submissions on Topping Africa.'"
     :noindex="true"
 >
 
@@ -21,7 +21,7 @@
                 @if($eligible)
                     <a href="{{ $remaining > 0 ? route('creator-submissions.create') : route('sponsored.create') }}"
                        class="inline-flex items-center justify-center px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition-colors">
-                        {{ $remaining > 0 ? 'Submit an article or press release' : 'Publish a sponsored article' }}
+                        {{ $remaining > 0 ? 'Submit an article or release' : 'Publish a sponsored article' }}
                     </a>
                 @endif
             </div>
@@ -36,7 +36,7 @@
                 <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center">
                     <h2 class="text-base font-bold text-gray-900 dark:text-white mb-2">Publish your story on Topping Africa — free</h2>
                     <p class="text-sm text-gray-500 dark:text-gray-400 max-w-lg mx-auto">
-                        Creators with a live Topping Africa page can submit {{ config('creator-submissions.monthly_limit') }} articles or press releases a month for free,
+                        Creators with a live Topping Africa page can submit {{ config('creator-submissions.monthly_limit') }} articles or releases a month for free,
                         and approved contributors can write for us under their own name.
                     </p>
                     @if($contributorApplication?->status === 'pending')
@@ -52,11 +52,11 @@
             @elseif($submissions->isEmpty())
                 <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center">
                     <p class="text-sm text-gray-500 dark:text-gray-400 max-w-lg mx-auto">
-                        Got a new release, launch, milestone or story? Send it to us as an article or press release.
+                        Got a new song, film, product, event or story? Send it to us as a release or an article.
                         Our editors review every submission before it is published.
                     </p>
                     <a href="{{ route('creator-submissions.create') }}" class="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
-                        Submit your first article →
+                        Make your first submission →
                     </a>
                 </div>
             @endif

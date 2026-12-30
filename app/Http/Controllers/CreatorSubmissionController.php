@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Free articles / press releases from creators who own a live creator page,
+ * Free articles / releases from creators who own a live creator page,
  * and from approved contributors (screened via ContributorApplication).
  * Always reviewed by an editor; links are published rel="ugc nofollow".
  * Past the monthly allowance, creators are pointed at the paid
@@ -52,6 +52,7 @@ class CreatorSubmissionController extends Controller
         return view('creator-submissions.create', $this->formData($request) + [
             'remaining' => CreatorSubmission::remainingThisMonth($user),
             'limit' => CreatorSubmission::monthlyLimit($user),
+            'startAsRelease' => $request->query('kind') === 'release',
         ]);
     }
 
@@ -76,6 +77,9 @@ class CreatorSubmissionController extends Controller
         $submission->forceFill([
             'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
             'kind' => $data['kind'],
+            'release_type' => $data['release_type'] ?? null,
+            'release_date' => $data['release_date'] ?? null,
+            'release_url' => $data['release_url'] ?? null,
             'title' => $data['title'],
             'body' => $data['body'],
             'links' => $data['links'],
@@ -119,6 +123,7 @@ class CreatorSubmissionController extends Controller
             'creators' => CreatorSubmission::eligibleCreators($user),
             'isContributor' => $user->approvedContributorApplication() !== null,
             'kinds' => config('creator-submissions.kinds'),
+            'releaseTypes' => config('creator-submissions.release_types'),
             'minWords' => (int) config('creator-submissions.min_words'),
             'maxWords' => (int) config('creator-submissions.max_words'),
             'maxLinks' => (int) config('creator-submissions.max_links'),
@@ -149,6 +154,9 @@ class CreatorSubmissionController extends Controller
             'user_id' => $user->id,
             'creator_id' => filled($data['creator_id'] ?? null) ? (int) $data['creator_id'] : null,
             'kind' => $data['kind'],
+            'release_type' => $data['release_type'] ?? null,
+            'release_date' => $data['release_date'] ?? null,
+            'release_url' => $data['release_url'] ?? null,
             'title' => $data['title'],
             'body' => $data['body'],
             'links' => $data['links'],
@@ -190,11 +198,14 @@ class CreatorSubmissionController extends Controller
             // Contributors may leave it empty to publish under their own byline.
             'creator_id' => [$isContributor ? 'nullable' : 'required', 'integer', Rule::in($creators->pluck('id')->all())],
             'kind' => ['required', 'string', Rule::in(array_keys(config('creator-submissions.kinds'))), function (string $attribute, mixed $value, \Closure $fail) use ($request) {
-                // Press releases announce a creator's own work, so they need a creator page.
+                // Releases announce a creator's own work, so they need a creator page.
                 if ($value !== 'article' && blank($request->input('creator_id'))) {
-                    $fail('Contributors can submit articles only. Press releases are for creator pages.');
+                    $fail('Contributors can submit articles only. Releases are for creator pages.');
                 }
             }],
+            'release_type' => ['exclude_unless:kind,release', 'required', 'string', Rule::in(array_keys(config('creator-submissions.release_types')))],
+            'release_date' => ['exclude_unless:kind,release', 'required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:+1 year'],
+            'release_url' => ['exclude_unless:kind,release', 'nullable', 'url:http,https', 'max:500'],
             'title' => ['required', 'string', 'max:200'],
             'body' => ['required', 'string', 'max:60000', function (string $attribute, mixed $value, \Closure $fail) use ($minWords, $maxWords) {
                 $words = CreatorSubmission::wordCount((string) $value);
@@ -220,11 +231,15 @@ class CreatorSubmissionController extends Controller
         ], [
             'creator_id.in' => 'Choose one of your published creator pages.',
             'rights_confirmed.accepted' => 'Please confirm the text and images are yours to publish.',
+            'release_date.before_or_equal' => 'The release date can be up to a year from now.',
             'links.max' => 'You can add up to :max links.',
             'images.max' => 'You can upload up to :max images.',
         ], [
             'creator_id' => 'creator page',
             'kind' => 'type',
+            'release_type' => 'release type',
+            'release_date' => 'release date',
+            'release_url' => 'release link',
             'title' => 'headline',
             'body' => 'text',
             'links.*.url' => 'link :position',

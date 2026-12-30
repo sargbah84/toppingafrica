@@ -110,7 +110,7 @@
             <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
                 Tick the pages you want in the public top navigation bar. Drag rows to reorder.
                 Override the menu label by typing in the right-hand input — leave it blank to use the page title.
-                Built-in sections like Trending and Creators are pages too — find them in the list below.
+                Built-in sections like Releases and Creators are pages too — find them in the list below.
             </p>
             @if ($headerPages->isEmpty())
                 <p class="text-sm text-gray-500 dark:text-gray-400 italic">No pages created yet. <a href="{{ route('admin.pages.create') }}" class="text-indigo-600 dark:text-indigo-400 hover:underline">Create a page</a> first.</p>

@@ -1,6 +1,6 @@
 @php
     // Header nav items: a single ordered list of CMS pages picked by the
-    // admin in Settings → Header Navigation. Built-in sections like Trending
+    // admin in Settings → Header Navigation. Built-in sections like Releases
     // and Creators live in this list too because they were converted into
     // template-backed CMS pages by the seed_template_pages migration.
     $savedHeaderPages = \App\Http\Controllers\Admin\SettingController::normaliseSavedHeaderPages(

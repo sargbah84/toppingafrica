@@ -7,13 +7,19 @@ namespace App\Http\Controllers;
 use App\Http\Concerns\VerifiesTurnstile;
 use App\Mail\CreatorClaimInvite;
 use App\Models\Creator;
+use App\Models\CreatorSubmission;
 use App\Services\Creator\CreatorQrCodeService;
+use App\Services\ViewTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class CreatorController extends Controller
 {
@@ -22,7 +28,7 @@ class CreatorController extends Controller
     // index() was removed: the public /creators URL is now a CMS page backed
     // by the 'creators' template and rendered by BlogController::renderCreatorsPage.
 
-    public function suggest(Request $request): \Illuminate\Http\JsonResponse
+    public function suggest(Request $request): JsonResponse
     {
         $q = trim($request->query('q', ''));
 
@@ -34,8 +40,8 @@ class CreatorController extends Controller
             ->where(fn ($query) => $query->where('status', 'published')->orWhere('status', 'claimed'))
             ->where(function ($query) use ($q) {
                 $query->where('name', 'like', "%{$q}%")
-                      ->orWhere('category', 'like', "%{$q}%")
-                      ->orWhere('country', 'like', "%{$q}%");
+                    ->orWhere('category', 'like', "%{$q}%")
+                    ->orWhere('country', 'like', "%{$q}%");
             })
             ->limit(6)
             ->get();
@@ -78,19 +84,24 @@ class CreatorController extends Controller
         // exclusions are still applied via the global exclusion_rules setting
         // inside View::recordView().
         if (! $isOwner) {
-            app(\App\Services\ViewTracker::class)->track($creator, $request);
+            app(ViewTracker::class)->track($creator, $request);
         }
 
         // True when the current user can edit this profile inline (owner, staff, or super-admin).
         $canEdit = $creator->canBeEditedBy(auth()->user());
 
+        // The creator's latest releases get their own section, so they aren't
+        // repeated among the articles below it.
+        $releases = CreatorSubmission::liveReleases()->where('creator_id', $creator->id)->take(6)->get();
+
         // Published posts that feature this creator (via the post_creator pivot).
         $featuredPosts = $creator->posts()
             ->published()
+            ->whereNotIn('posts.id', $releases->pluck('post_id'))
             ->latest('published_at')
             ->paginate(12);
 
-        return view('creators.show', compact('creator', 'isFollowing', 'isOwner', 'isClaimed', 'canEdit', 'featuredPosts'));
+        return view('creators.show', compact('creator', 'isFollowing', 'isOwner', 'isClaimed', 'canEdit', 'featuredPosts', 'releases'));
     }
 
     public function qrCard(string $slug, CreatorQrCodeService $service): JsonResponse
@@ -129,19 +140,19 @@ class CreatorController extends Controller
             ->where(fn ($q) => $q->where('status', 'published')->orWhere('status', 'claimed'))
             ->firstOrFail();
 
-        \Illuminate\Support\Facades\DB::table('creator_qr_downloads')->insert([
+        DB::table('creator_qr_downloads')->insert([
             'creator_id' => $creator->id,
             'user_id' => $request->user()?->id,
             'format' => $data['format'],
             'ip_hash' => hash('sha256', (string) $request->ip()),
-            'user_agent' => \Illuminate\Support\Str::limit((string) $request->userAgent(), 500, ''),
+            'user_agent' => Str::limit((string) $request->userAgent(), 500, ''),
             'created_at' => now(),
         ]);
 
         return response()->json(['ok' => true]);
     }
 
-    public function avatar(string $slug): \Symfony\Component\HttpFoundation\Response
+    public function avatar(string $slug): Response
     {
         $creator = Creator::where('slug', $slug)
             ->where(fn ($q) => $q->where('status', 'published')->orWhere('status', 'claimed'))
@@ -153,12 +164,12 @@ class CreatorController extends Controller
             abort(404);
         }
 
-        $cacheKey = "creator-avatar:{$creator->id}:" . ($creator->updated_at?->timestamp ?? 0);
+        $cacheKey = "creator-avatar:{$creator->id}:".($creator->updated_at?->timestamp ?? 0);
 
         // Use the file cache store — the default DB cache rejects binary
         // image bytes with "Incorrect string value" on MySQL utf8mb4 columns.
-        [$body, $contentType] = \Illuminate\Support\Facades\Cache::store('file')->remember($cacheKey, now()->addDay(), function () use ($source) {
-            $response = \Illuminate\Support\Facades\Http::timeout(10)->get($source);
+        [$body, $contentType] = Cache::store('file')->remember($cacheKey, now()->addDay(), function () use ($source) {
+            $response = Http::timeout(10)->get($source);
             if (! $response->successful()) {
                 return [null, null];
             }
@@ -176,7 +187,7 @@ class CreatorController extends Controller
         ]);
     }
 
-    public function toggleFollow(Request $request, string $slug): \Illuminate\Http\JsonResponse
+    public function toggleFollow(Request $request, string $slug): JsonResponse
     {
         if (! $request->user()) {
             return response()->json(['error' => 'Login required.'], 401);

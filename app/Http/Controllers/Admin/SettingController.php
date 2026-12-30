@@ -71,7 +71,7 @@ class SettingController extends Controller
 
         // ── Header navigation: CMS pages ──────────────────────────────────
         // The Header nav is now a single picker over CMS pages. Built-in
-        // sections like Trending and Creators were converted into seeded
+        // sections like Releases and Creators were converted into seeded
         // pages by the 2026_04_07_140000_seed_template_pages migration so
         // they appear here alongside any custom pages the admin creates.
         $savedHeaderPages = self::normaliseSavedHeaderPages(

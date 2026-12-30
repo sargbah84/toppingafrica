@@ -11,9 +11,13 @@
 
 @include('creator-submissions.partials.editor-script')
 
-{{-- creatorId: contributors' own byline is the empty value; creators default to their first page. --}}
+{{-- creatorId: contributors' own byline is the empty value; creators default to their first page, and so do releases. --}}
+@php
+    $startAsRelease = ! $submission && ($startAsRelease ?? false) && $creators->isNotEmpty();
+    $defaultCreatorId = $isContributor && ! $startAsRelease ? '' : (string) $creators->first()?->id;
+@endphp
 <form action="{{ $submission ? route('creator-submissions.update', $submission) : route('creator-submissions.store') }}" method="POST" enctype="multipart/form-data"
-      x-data="{ submitting: false, creatorId: @js((string) old('creator_id', $submission ? (string) $submission->creator_id : ($isContributor ? '' : (string) $creators->first()?->id))), kind: @js(old('kind', $submission?->kind ?? 'article')) }"
+      x-data="{ submitting: false, creatorId: @js((string) old('creator_id', $submission ? (string) $submission->creator_id : $defaultCreatorId)), kind: @js(old('kind', $submission?->kind ?? ($startAsRelease ? 'release' : 'article'))) }"
       x-init="$watch('creatorId', id => { if (id === '') kind = 'article' })"
       x-on:submit="if (submitting) { $event.preventDefault(); return; } submitting = true"
       class="max-w-3xl space-y-8">
@@ -46,16 +50,46 @@
                 <select id="kind" name="kind" required x-model="kind"
                         class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-primary focus:ring-primary">
                     @foreach($kinds as $key => $label)
-                        {{-- Press releases announce a creator's own work, so they need a creator page. --}}
+                        {{-- Releases announce a creator's own work, so they need a creator page. --}}
                         @continue($key !== 'article' && $creators->isEmpty())
                         <option value="{{ $key }}" @if($key !== 'article') :disabled="creatorId === ''" @endif>{{ $label }}</option>
                     @endforeach
                 </select>
                 @if($isContributor)
-                    <p x-show="creatorId === ''" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Contributors write articles. Press releases are for creator pages.</p>
+                    <p x-show="creatorId === ''" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Contributors write articles. Releases are for creator pages.</p>
                 @endif
+                <p x-show="kind === 'release'" x-cloak class="text-xs text-gray-500 dark:text-gray-400 mt-1">Announce something new you've made or done: a song, film, product, book, event or milestone.</p>
             </div>
         </div>
+
+        @if($creators->isNotEmpty())
+        <div x-show="kind === 'release'" x-cloak class="grid gap-4 sm:grid-cols-2">
+            <div>
+                <label for="release_type" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">What are you releasing? *</label>
+                <select id="release_type" name="release_type" :required="kind === 'release'" :disabled="kind !== 'release'"
+                        class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-primary focus:ring-primary">
+                    <option value="">Choose…</option>
+                    @foreach($releaseTypes as $key => $type)
+                        <option value="{{ $key }}" @selected(old('release_type', $submission?->release_type) === $key)>{{ $type['label'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="release_date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Release date *</label>
+                <input id="release_date" name="release_date" type="date" min="2000-01-01" max="{{ now()->addYear()->toDateString() }}"
+                       :required="kind === 'release'" :disabled="kind !== 'release'"
+                       value="{{ old('release_date', $submission?->release_date?->toDateString()) }}"
+                       class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-primary focus:ring-primary">
+            </div>
+            <div class="sm:col-span-2">
+                <label for="release_url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Release link</label>
+                <input id="release_url" name="release_url" type="url" maxlength="500" placeholder="https://" :disabled="kind !== 'release'"
+                       value="{{ old('release_url', $submission?->release_url) }}"
+                       class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white focus:border-primary focus:ring-primary">
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Where people can listen, watch, buy or find out more. Shown as a button on your release.</p>
+            </div>
+        </div>
+        @endif
 
         <div>
             <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Headline *</label>

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
+use App\Models\AiUsageLog;
 use App\Models\Page;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Livewire\Attributes\On;
@@ -87,14 +90,14 @@ class PageEditor extends Component
 
     public function save(): void
     {
-        // Dynamic templates (trending, creators, blog) don't require body
+        // Dynamic templates (releases, creators, blog) don't require body
         // content — they generate their own listing markup.
         $tplMeta = Page::TEMPLATES[$this->template] ?? null;
         $isDynamic = (bool) ($tplMeta['dynamic'] ?? false);
 
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', 'unique:pages,slug' . ($this->pageId ? ',' . $this->pageId : '')],
+            'slug' => ['nullable', 'string', 'max:255', 'unique:pages,slug'.($this->pageId ? ','.$this->pageId : '')],
             'content' => [$isDynamic ? 'nullable' : 'required', 'string'],
             'template' => ['nullable', 'string', 'max:100'],
             'linked_category_id' => ['nullable', 'integer', 'exists:categories,id'],
@@ -115,9 +118,10 @@ class PageEditor extends Component
 
             if ($existing) {
                 $this->addError('template',
-                    'A ' . $tplMeta['label'] . ' page already exists at /' . $existing->slug
-                    . '. Edit that page instead — only one ' . $tplMeta['label'] . ' page is allowed.'
+                    'A '.$tplMeta['label'].' page already exists at /'.$existing->slug
+                    .'. Edit that page instead — only one '.$tplMeta['label'].' page is allowed.'
                 );
+
                 return;
             }
         }
@@ -130,7 +134,7 @@ class PageEditor extends Component
             $this->pageId = $page->id;
         }
 
-        session()->flash('success', 'Page ' . ($this->pageId ? 'updated' : 'created') . ' successfully.');
+        session()->flash('success', 'Page '.($this->pageId ? 'updated' : 'created').' successfully.');
 
         $this->redirect(route('admin.pages.edit', $page), navigate: true);
     }
@@ -143,16 +147,17 @@ class PageEditor extends Component
 
         $provider = config('blog.ai.providers.openai.enabled') ? 'openai' : (config('blog.ai.providers.perplexity.enabled') ? 'perplexity' : null);
 
-        if (!$provider) {
+        if (! $provider) {
             session()->flash('error', 'No AI provider configured.');
+
             return;
         }
 
         $providerConfig = config("blog.ai.providers.{$provider}");
 
-        $siteName = \App\Models\Setting::get('site_name', config('app.name'));
+        $siteName = Setting::get('site_name', config('app.name'));
         $siteUrl = config('app.url');
-        $siteDescription = \App\Models\Setting::get('site_description', '');
+        $siteDescription = Setting::get('site_description', '');
 
         $isBlogTemplate = $this->template === 'blog';
 
@@ -171,7 +176,7 @@ class PageEditor extends Component
         }
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withToken($providerConfig['api_key'])
+            $response = Http::withToken($providerConfig['api_key'])
                 ->timeout(60)
                 ->post($provider === 'openai' ? 'https://api.openai.com/v1/chat/completions' : 'https://api.perplexity.ai/chat/completions', [
                     'model' => $providerConfig['model'],
@@ -206,7 +211,7 @@ class PageEditor extends Component
                 $inputTokens = $response->json('usage.prompt_tokens', 0);
                 $outputTokens = $response->json('usage.completion_tokens', 0);
 
-                \App\Models\AiUsageLog::create([
+                AiUsageLog::create([
                     'user_id' => auth()->id(),
                     'provider' => $provider,
                     'model' => $providerConfig['model'],
@@ -214,26 +219,26 @@ class PageEditor extends Component
                     'input_tokens' => $inputTokens,
                     'output_tokens' => $outputTokens,
                     'total_tokens' => $inputTokens + $outputTokens,
-                    'estimated_cost' => \App\Models\AiUsageLog::calculateCost($provider, $providerConfig['model'], $inputTokens, $outputTokens),
+                    'estimated_cost' => AiUsageLog::calculateCost($provider, $providerConfig['model'], $inputTokens, $outputTokens),
                     'is_successful' => true,
                 ]);
 
                 $this->dispatch('content-updated');
             } else {
-                session()->flash('error', 'AI generation failed: ' . $response->body());
+                session()->flash('error', 'AI generation failed: '.$response->body());
             }
         } catch (\Throwable $e) {
-            session()->flash('error', 'AI generation failed: ' . $e->getMessage());
+            session()->flash('error', 'AI generation failed: '.$e->getMessage());
         }
     }
 
     private function siteContext(): string
     {
-        $siteName = \App\Models\Setting::get('site_name', config('app.name'));
+        $siteName = Setting::get('site_name', config('app.name'));
         $siteUrl = config('app.url');
-        $tagline = \App\Models\Setting::get('site_tagline', '');
-        $description = \App\Models\Setting::get('site_description', '');
-        $email = \App\Models\Setting::get('contact_email', '');
+        $tagline = Setting::get('site_tagline', '');
+        $description = Setting::get('site_description', '');
+        $email = Setting::get('contact_email', '');
 
         $context = "You are writing for \"{$siteName}\" ({$siteUrl}).";
         if ($tagline) {
@@ -253,7 +258,7 @@ class PageEditor extends Component
     public function aiImproveContent(): void
     {
         $this->callAiInline(
-            $this->siteContext() . ' You are an expert editor. Improve the following HTML page content: make it more engaging, fix grammar, improve structure, and ensure proper HTML formatting. Keep the same general meaning and structure. Return only the improved HTML.',
+            $this->siteContext().' You are an expert editor. Improve the following HTML page content: make it more engaging, fix grammar, improve structure, and ensure proper HTML formatting. Keep the same general meaning and structure. Return only the improved HTML.',
             $this->content,
             'content',
             'page-improve',
@@ -263,7 +268,7 @@ class PageEditor extends Component
     public function aiRewriteContent(): void
     {
         $this->callAiInline(
-            $this->siteContext() . ' You are a professional content writer. Rewrite the following HTML page content in a fresh way while preserving the core information and meaning. Use proper HTML headings (h2, h3), paragraphs, and lists. Return only HTML.',
+            $this->siteContext().' You are a professional content writer. Rewrite the following HTML page content in a fresh way while preserving the core information and meaning. Use proper HTML headings (h2, h3), paragraphs, and lists. Return only HTML.',
             $this->content,
             'content',
             'page-rewrite',
@@ -272,10 +277,10 @@ class PageEditor extends Component
 
     public function aiGenerateSeo(): void
     {
-        $siteName = \App\Models\Setting::get('site_name', config('app.name'));
+        $siteName = Setting::get('site_name', config('app.name'));
         $this->callAiInline(
             "You are an SEO expert writing for \"{$siteName}\". Based on the page title and content provided, generate an optimized meta title (max 60 chars) and meta description (max 155 chars) using the brand name \"{$siteName}\". Return as JSON: {\"meta_title\": \"...\", \"meta_description\": \"...\"}. Return ONLY the JSON, no markdown.",
-            "Title: {$this->title}\n\nContent: " . strip_tags(substr($this->content, 0, 2000)),
+            "Title: {$this->title}\n\nContent: ".strip_tags(substr($this->content, 0, 2000)),
             'seo',
             'page-seo',
         );
@@ -289,15 +294,16 @@ class PageEditor extends Component
 
         $provider = config('blog.ai.providers.openai.enabled') ? 'openai' : (config('blog.ai.providers.perplexity.enabled') ? 'perplexity' : null);
 
-        if (!$provider) {
+        if (! $provider) {
             session()->flash('error', 'No AI provider configured.');
+
             return;
         }
 
         $providerConfig = config("blog.ai.providers.{$provider}");
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withToken($providerConfig['api_key'])
+            $response = Http::withToken($providerConfig['api_key'])
                 ->timeout(60)
                 ->post($provider === 'openai' ? 'https://api.openai.com/v1/chat/completions' : 'https://api.perplexity.ai/chat/completions', [
                     'model' => $providerConfig['model'],
@@ -327,7 +333,7 @@ class PageEditor extends Component
                 // Track usage
                 $inputTokens = $response->json('usage.prompt_tokens', 0);
                 $outputTokens = $response->json('usage.completion_tokens', 0);
-                \App\Models\AiUsageLog::create([
+                AiUsageLog::create([
                     'user_id' => auth()->id(),
                     'provider' => $provider,
                     'model' => $providerConfig['model'],
@@ -335,14 +341,14 @@ class PageEditor extends Component
                     'input_tokens' => $inputTokens,
                     'output_tokens' => $outputTokens,
                     'total_tokens' => $inputTokens + $outputTokens,
-                    'estimated_cost' => \App\Models\AiUsageLog::calculateCost($provider, $providerConfig['model'], $inputTokens, $outputTokens),
+                    'estimated_cost' => AiUsageLog::calculateCost($provider, $providerConfig['model'], $inputTokens, $outputTokens),
                     'is_successful' => true,
                 ]);
             } else {
                 session()->flash('error', 'AI request failed.');
             }
         } catch (\Throwable $e) {
-            session()->flash('error', 'AI request failed: ' . $e->getMessage());
+            session()->flash('error', 'AI request failed: '.$e->getMessage());
         }
     }
 

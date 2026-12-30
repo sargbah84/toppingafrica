@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Creator;
+use App\Models\CreatorSubmission;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
@@ -266,8 +267,8 @@ class BlogController extends Controller
                 return $this->renderBlogPage($page, $request);
             }
 
-            if ($page->isTrendingTemplate()) {
-                return $this->renderTrendingPage($page, $request);
+            if ($page->isReleasesTemplate()) {
+                return app(ReleaseController::class)->index($page, $request);
             }
 
             if ($page->isCreatorsTemplate()) {
@@ -318,6 +319,11 @@ class BlogController extends Controller
             $post->content = app(ContentShortcodeParser::class)->parse($post->content);
         }
 
+        // Type, date and link of a creator's release
+        $release = $post->is_contributed
+            ? CreatorSubmission::where('post_id', $post->id)->where('kind', 'release')->first()
+            : null;
+
         // Sidebar data
         $popularPosts = Post::published()
             ->where('id', '!=', $post->id)
@@ -332,7 +338,7 @@ class BlogController extends Controller
             ->take(5)
             ->get();
 
-        $view = view('blog.show', compact('post', 'relatedPosts', 'categories', 'popularPosts', 'topCreators', 'isPreview'));
+        $view = view('blog.show', compact('post', 'relatedPosts', 'categories', 'popularPosts', 'topCreators', 'isPreview', 'release'));
 
         if (! $isPreview) {
             return $view;
@@ -477,14 +483,6 @@ class BlogController extends Controller
         $posts = $query->paginate(config('blog.posts_per_page', 12));
 
         return view('blog.page-blog', compact('page', 'posts'));
-    }
-
-    private function renderTrendingPage(Page $page, Request $request): View
-    {
-        // The Trending listing itself is rendered by the existing
-        // <livewire:trending-page> full-page component. The wrapper view
-        // injects the page's intro copy above it.
-        return view('blog.page-trending', compact('page'));
     }
 
     private function renderCreatorsPage(Page $page, Request $request): View
