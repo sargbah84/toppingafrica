@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -15,13 +16,18 @@ class ProfileTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get('/profile');
+        $response = $this->actingAs($user)->get('/dashboard/settings');
 
         $response
             ->assertOk()
             ->assertSeeVolt('profile.update-profile-information-form')
             ->assertSeeVolt('profile.update-password-form')
             ->assertSeeVolt('profile.delete-user-form');
+    }
+
+    public function test_old_profile_address_redirects_to_settings(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/profile')->assertRedirect('/dashboard/settings');
     }
 
     public function test_profile_information_can_be_updated(): void
@@ -79,7 +85,9 @@ class ProfileTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertGuest();
-        $this->assertNull($user->fresh());
+        // Soft-deleted: hard-deleting would cascade to the user's posts.
+        $this->assertSoftDeleted($user);
+        $this->assertFalse(Auth::attempt(['email' => $user->email, 'password' => 'password']));
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
