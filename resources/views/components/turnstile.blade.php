@@ -57,7 +57,7 @@
             });
          "
          @if($livewire)
-             x-on:turnstile-reset.window="try { widgetId !== null && turnstile.reset(widgetId) } catch (e) {}"
+             x-on:turnstile-reset.window="if (widgetId !== null) { try { turnstile.reset(widgetId) } catch (e) {} }"
          @endif
          {{ $attributes }}>
         <div x-ref="widget"></div>
