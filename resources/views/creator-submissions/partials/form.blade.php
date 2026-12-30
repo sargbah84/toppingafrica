@@ -11,14 +11,15 @@
 
 @include('creator-submissions.partials.editor-script')
 
-{{-- creatorId: contributors' own byline is the empty value; creators default to their first page, and so do releases. --}}
+{{-- creatorId: contributors' own byline is the empty value; creators default to their first page, and so do releases.
+     kind: a creator page starts on Release, a contributor byline can only be an article. --}}
 @php
     $startAsRelease = ! $submission && ($startAsRelease ?? false) && $creators->isNotEmpty();
     $defaultCreatorId = $isContributor && ! $startAsRelease ? '' : (string) $creators->first()?->id;
 @endphp
 <form action="{{ $submission ? route('creator-submissions.update', $submission) : route('creator-submissions.store') }}" method="POST" enctype="multipart/form-data"
-      x-data="{ submitting: false, creatorId: @js((string) old('creator_id', $submission ? (string) $submission->creator_id : $defaultCreatorId)), kind: @js(old('kind', $submission?->kind ?? ($startAsRelease ? 'release' : 'article'))) }"
-      x-init="$watch('creatorId', id => { if (id === '') kind = 'article' })"
+      x-data="{ submitting: false, creatorId: @js((string) old('creator_id', $submission ? (string) $submission->creator_id : $defaultCreatorId)), kind: @js(old('kind', $submission?->kind ?? ($defaultCreatorId !== '' ? 'release' : 'article'))) }"
+      x-init="$watch('creatorId', (id, old) => { if (id === '') kind = 'article'; else if (old === '') kind = 'release' })"
       x-on:submit="if (submitting) { $event.preventDefault(); return; } submitting = true"
       class="max-w-3xl space-y-8">
     @csrf

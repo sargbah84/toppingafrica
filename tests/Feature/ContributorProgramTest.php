@@ -256,7 +256,9 @@ class ContributorProgramTest extends TestCase
         Mail::fake();
         $user = $this->approvedContributor();
 
-        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()->assertDontSee('value="release"', false);
+        $this->actingAs($user)->get('/dashboard/articles/new')->assertOk()
+            ->assertDontSee('value="release"', false)
+            ->assertSee("kind: 'article'", false);
 
         $this->actingAs($user)->post('/dashboard/articles', $this->article(['kind' => 'release', 'release_type' => 'music', 'release_date' => now()->toDateString()]))
             ->assertSessionHasErrors(['kind' => 'Contributors can submit articles only. Releases are for creator pages.']);

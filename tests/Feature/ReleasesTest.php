@@ -155,5 +155,8 @@ class ReleasesTest extends TestCase
         $this->actingAs($this->user)->get('/dashboard/articles/new?kind=release')->assertOk()
             ->assertSee("kind: 'release'", false)
             ->assertSee('What are you releasing?');
+
+        // Creators start on Release anyway.
+        $this->get('/dashboard/articles/new')->assertOk()->assertSee("kind: 'release'", false);
     }
 }
