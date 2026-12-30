@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Spatie\MediaLibrary\Conversions\Events\ConversionWillStartEvent;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -44,7 +45,22 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(JobProcessed::class, [$jobListener, 'handleProcessed']);
         Event::listen(JobFailed::class, [$jobListener, 'handleFailed']);
 
+        Event::listen(ConversionWillStartEvent::class, fn () => $this->raiseMemoryLimitForImages());
+
         $this->throttleLivewireUpdates();
+    }
+
+    /**
+     * Resizing one 12-megapixel phone photo takes over 100 MB, which kills a
+     * request running on PHP's usual 128 MB. Never lowers a higher limit.
+     */
+    protected function raiseMemoryLimitForImages(): void
+    {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+
+        if ($limit > 0 && $limit < 512 * 1024 * 1024) {
+            ini_set('memory_limit', '512M');
+        }
     }
 
     /**
