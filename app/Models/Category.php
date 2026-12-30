@@ -15,6 +15,9 @@ class Category extends Model
 {
     use HasFactory;
 
+    /** The "Releases" category; its slug predates the name. */
+    public const RELEASES_SLUG = 'press-releases';
+
     protected $fillable = [
         'name',
         'slug',
@@ -42,7 +45,7 @@ class Category extends Model
         });
 
         static::updating(function (Category $category) {
-            if ($category->isDirty('name') && !$category->isDirty('slug')) {
+            if ($category->isDirty('name') && ! $category->isDirty('slug')) {
                 $category->slug = static::generateUniqueSlug($category->name, $category->id);
             }
         });
@@ -58,7 +61,7 @@ class Category extends Model
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->exists()
         ) {
-            $slug = $original . '-' . $count++;
+            $slug = $original.'-'.$count++;
         }
 
         return $slug;

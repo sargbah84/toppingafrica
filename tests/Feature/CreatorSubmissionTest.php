@@ -511,6 +511,39 @@ class CreatorSubmissionTest extends TestCase
         $this->assertSame('article', $submission->fresh()->kind);
     }
 
+    public function test_ai_review_picks_the_category_for_articles(): void
+    {
+        Mail::fake();
+        config(['services.anthropic.key' => 'test-key']);
+        $music = Category::create(['name' => 'Afro Sounds', 'is_active' => true]);
+        $food = Category::create(['name' => 'Street Food', 'is_active' => true]);
+        Http::fake(['api.anthropic.com/*' => Http::response([
+            'content' => [['type' => 'tool_use', 'name' => 'submit_review', 'input' => [
+                'verdict' => 'approve', 'summary' => 'Fine.', 'issues' => [], 'note' => '', 'category' => 'Afro Sounds',
+            ]]],
+            'usage' => ['input_tokens' => 100, 'output_tokens' => 50],
+        ])]);
+
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator, ['kind' => 'article']));
+        $submission = CreatorSubmission::sole();
+        $releases = (string) Category::where('slug', Category::RELEASES_SLUG)->value('id');
+        $open = fn () => Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)->call('open', $submission->reference);
+
+        // The editor's own choice wins.
+        $open()->set('categoryId', (string) $food->id)->call('runAiReview')->assertSet('categoryId', (string) $food->id);
+
+        $open()->assertSet('categoryId', (string) $music->id) // remembered from the stored review
+            ->assertSee('AI review picked: Afro Sounds')
+            ->set('kind', 'release')->assertSet('categoryId', $releases)
+            ->set('kind', 'article')->assertSet('categoryId', (string) $music->id)
+            ->call('approveAndPublish')->assertHasNoErrors();
+        $this->assertSame([$music->id], Post::sole()->categories->pluck('id')->all());
+
+        Http::assertSent(fn ($request) => ! in_array('Releases', $request['tools'][0]['input_schema']['properties']['category']['enum'], true));
+    }
+
     public function test_ai_review_failure_is_shown_in_the_panel(): void
     {
         config(['services.anthropic.key' => 'test-key']);

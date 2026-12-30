@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Blog;
 
 use App\Http\Controllers\SponsoredArticleController;
+use App\Models\Category;
 use App\Models\ContributorApplication;
 use App\Models\Creator;
 use App\Models\CreatorSubmission;
@@ -23,6 +24,7 @@ use Spatie\MediaLibrary\HasMedia;
  * contributor applications and creator profiles. Advisory only: the editor decides.
  *
  * Every method returns ['verdict', 'summary', 'issues' => [['rule', 'severity', 'detail']], 'note'].
+ * review() adds 'category': the id of the category the piece fits best, or null.
  */
 class SubmissionReviewService
 {
@@ -52,6 +54,9 @@ TEXT;
         $today = now()->format('j F Y');
         $releaseTypes = collect(config('creator-submissions.release_types'))->pluck('label')->implode(', ');
 
+        // Releases have their own category; this is for articles (or a release switched to one).
+        $categories = Category::active()->where('slug', '!=', Category::RELEASES_SLUG)->orderBy('name')->pluck('name', 'id')->all();
+
         $system = <<<PROMPT
 Today is {$today}. You are an editorial assistant at Topping Africa, an African news and culture site. Creators with a profile on the site, and approved contributors, can submit free articles and releases (announcements of their own new work, such as a song, film, product, book or event). An editor reviews each one; you help by checking it against our submission policy.
 
@@ -62,6 +67,7 @@ Submission policy:
 - Releases are expected to be about the submitter's own news; self-promotion as news is fine, advertising copy is not.
 - Article or release: a release announces one specific new thing the creator has made or done (release types: {$releaseTypes}). Profiles, biographies, opinion and general stories are articles. If a creator page's submission was sent as the wrong one, add a minor issue with rule "type" that says which it should be and, for a release, the release type that fits. Editors can switch it themselves, so never request changes or decline over this alone. Contributor bylines can only submit articles, so never suggest a release for them.
 - Release details: for a release, compare its type, date and link with the text. Add an issue with rule "release_details" only for a real mismatch: the type does not fit the work, the text gives a different date, the text says it is out now but the date is still to come (or the reverse), or the link address clearly belongs to something else. An upcoming date is fine, up to a year ahead. You cannot open links, so never claim one is broken. Editors can correct these details, so treat a mismatch as minor.
+- category: the one site category that fits what the piece is mainly about, judged as an article, even when the type is release. Prefer a specific category over a general one.
 - verdict: "approve" (no issues), "approve_with_edits" (only minor issues), "request_changes" (blockers the submitter can fix), "decline" (fundamentally outside the policy).
 - note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) listing exactly what to change. Otherwise leave it empty.
 {$this->paidOption()}
@@ -82,7 +88,7 @@ PROMPT;
             "Submitter's notes for editors:\n".($submission->notes ?: '(none)'),
         ];
 
-        return $this->run('submission_review', $system, $text, $this->imageUrls($submission, 'images'), $submission->reference);
+        return $this->run('submission_review', $system, $text, $this->imageUrls($submission, 'images'), $submission->reference, categories: $categories);
     }
 
     public function reviewSponsored(PromotionRequest $promotion): array
@@ -185,7 +191,7 @@ PROMPT;
      * @param  array<int, string>  $text  lines of the submission, sent inside <submission>
      * @param  array<int, string>  $images  public image URLs
      */
-    private function run(string $feature, string $system, array $text, array $images, string $reference, ?array $verdicts = null): array
+    private function run(string $feature, string $system, array $text, array $images, string $reference, ?array $verdicts = null, array $categories = []): array
     {
         $apiKey = config('services.anthropic.key');
 
@@ -196,12 +202,12 @@ PROMPT;
         $verdicts ??= array_keys(self::VERDICTS);
         $model = (string) config('blog.ai.providers.anthropic.model', 'claude-sonnet-4-6');
 
-        $response = $this->send($apiKey, $model, $system, $text, $images, $verdicts);
+        $response = $this->send($apiKey, $model, $system, $text, $images, $verdicts, $categories);
 
         // Anthropic fetches image URLs itself; if it can't (local dev storage,
         // private bucket), review the text alone rather than fail outright.
         if ($response->status() === 400 && $images !== [] && str_contains($response->body(), 'image')) {
-            $response = $this->send($apiKey, $model, $system, $text, [], $verdicts);
+            $response = $this->send($apiKey, $model, $system, $text, [], $verdicts, $categories);
         }
 
         if (! $response->successful()) {
@@ -236,10 +242,10 @@ PROMPT;
                     'detail' => trim((string) $issue['detail']),
                 ])->values()->all(),
             'note' => trim((string) ($input['note'] ?? '')),
-        ];
+        ] + ($categories ? ['category' => array_search($input['category'] ?? null, $categories, true) ?: null] : []);
     }
 
-    private function send(string $apiKey, string $model, string $system, array $text, array $images, array $verdicts): Response
+    private function send(string $apiKey, string $model, string $system, array $text, array $images, array $verdicts, array $categories = []): Response
     {
         $content = [];
         foreach ($images as $url) {
@@ -256,7 +262,7 @@ PROMPT;
             'model' => $model,
             'max_tokens' => 2000,
             'system' => $system,
-            'tools' => [$this->tool($verdicts)],
+            'tools' => [$this->tool($verdicts, $categories)],
             'tool_choice' => ['type' => 'tool', 'name' => 'submit_review'],
             'messages' => [['role' => 'user', 'content' => $content]],
         ]);
@@ -289,7 +295,8 @@ TEXT;
         return $model->getMedia($collection)->take(3)->map(fn ($media) => $media->getUrl())->values()->all();
     }
 
-    private function tool(array $verdicts): array
+    /** @param array<int, string> $categories site category names by id, when the review should pick one */
+    private function tool(array $verdicts, array $categories = []): array
     {
         return [
             'name' => 'submit_review',
@@ -312,8 +319,9 @@ TEXT;
                         ],
                     ],
                     'note' => ['type' => 'string', 'description' => 'Note to the submitter, or empty.'],
+                    ...($categories ? ['category' => ['type' => 'string', 'enum' => array_values($categories)]] : []),
                 ],
-                'required' => ['verdict', 'summary', 'issues', 'note'],
+                'required' => ['verdict', 'summary', 'issues', 'note', ...($categories ? ['category'] : [])],
             ],
         ];
     }

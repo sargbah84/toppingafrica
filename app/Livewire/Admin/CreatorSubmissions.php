@@ -35,9 +35,6 @@ class CreatorSubmissions extends Component
     use RunsAiReview;
     use WithPagination;
 
-    /** The "Releases" category; its slug predates the name. */
-    public const RELEASE_CATEGORY = 'press-releases';
-
     #[Url]
     public string $filter = 'pending';
 
@@ -91,6 +88,7 @@ class CreatorSubmissions extends Component
         $this->releaseDate = (string) $submission?->release_date?->toDateString();
         $this->releaseUrl = (string) $submission?->release_url;
         $this->loadAiReview($submission);
+        $this->useAiCategory($this->aiReview);
         $this->resetValidation();
     }
 
@@ -105,10 +103,10 @@ class CreatorSubmissions extends Component
     {
         $releases = $this->releaseCategoryId();
 
-        if ($kind === 'release' && $this->categoryId === '') {
+        if ($kind === 'release' && in_array($this->categoryId, ['', $this->aiCategoryId()], true)) {
             $this->categoryId = $releases;
         } elseif ($kind !== 'release' && $this->categoryId === $releases) {
-            $this->categoryId = '';
+            $this->categoryId = $this->aiCategoryId();
         }
     }
 
@@ -150,7 +148,7 @@ class CreatorSubmissions extends Component
 
     private function releaseCategoryId(): string
     {
-        return (string) Category::active()->where('slug', self::RELEASE_CATEGORY)->value('id');
+        return (string) Category::active()->where('slug', Category::RELEASES_SLUG)->value('id');
     }
 
     /** Checks the open submission against the submission policy (see RunsAiReview). */
@@ -158,7 +156,27 @@ class CreatorSubmissions extends Component
     {
         $submission = $this->current();
 
-        return [$submission, $reviewer->review($submission)];
+        $previous = $this->aiCategoryId();
+        $result = $reviewer->review($submission);
+        $this->useAiCategory($result, $previous);
+
+        return [$submission, $result];
+    }
+
+    /** Fills in the AI's category for an article, unless the editor chose one. */
+    private function useAiCategory(array $review, string $previous = ''): void
+    {
+        if ($this->kind !== 'release' && in_array($this->categoryId, ['', $previous], true)) {
+            $this->categoryId = $this->aiCategoryId($review);
+        }
+    }
+
+    /** The category the AI review picked, if it is still in use. */
+    private function aiCategoryId(?array $review = null): string
+    {
+        $id = ($review ?? $this->aiReview)['category'] ?? null;
+
+        return $id && Category::active()->whereKey($id)->exists() ? (string) $id : '';
     }
 
     /** Creates a draft post from the submission and opens it in the editor. */
@@ -369,6 +387,7 @@ class CreatorSubmissions extends Component
             ->paginate(20);
 
         return view('livewire.admin.creator-submissions', [
+            'aiCategory' => $this->kind === 'release' ? null : Category::find($this->aiCategoryId() ?: null)?->name,
             'submissions' => $submissions,
             'counts' => $counts,
             'categories' => $this->openReference !== '' ? Category::active()->orderBy('name')->get(['id', 'name']) : collect(),

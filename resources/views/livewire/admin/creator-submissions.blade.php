@@ -256,6 +256,7 @@
                                         <option value="{{ $category->id }}">{{ $category->name }}</option>
                                     @endforeach
                                 </select>
+                                @if($aiCategory) <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">AI review picked: {{ $aiCategory }}</p> @endif
                                 @error('categoryId') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                             </div>
                             <div class="flex flex-wrap gap-3">
