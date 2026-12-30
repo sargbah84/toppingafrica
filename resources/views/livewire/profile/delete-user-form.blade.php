@@ -10,20 +10,40 @@ new class extends Component
 {
     public string $password = '';
 
+    public string $email = '';
+
+    /**
+     * People who signed up with Google have no password, so they confirm
+     * with their email address instead.
+     */
+    public function confirmsWith(): string
+    {
+        return Auth::user()?->password ? 'password' : 'email';
+    }
+
     /**
      * Delete the currently authenticated user.
      */
     public function deleteUser(Logout $logout, AccountEraser $eraser): void
     {
-        $this->validate([
-            'password' => ['required', 'string', 'current_password'],
-        ]);
-
         $user = Auth::user();
+        $field = $this->confirmsWith();
+
+        if ($field === 'password') {
+            $this->validate(['password' => ['required', 'string', 'current_password']]);
+        } else {
+            $this->validate(['email' => ['required', 'string']]);
+
+            if (strtolower(trim($this->email)) !== strtolower($user->email)) {
+                $this->addError('email', 'That is not the email address on this account.');
+
+                return;
+            }
+        }
 
         // Same rule as the admin users page.
         if ($user->is_super_admin && User::where('is_super_admin', true)->count() <= 1) {
-            $this->addError('password', 'You are the only super admin, so this account cannot be deleted.');
+            $this->addError($field, 'You are the only super admin, so this account cannot be deleted.');
 
             return;
         }
@@ -59,22 +79,42 @@ new class extends Component
             </h2>
 
             <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {{ __('This cannot be undone. Please enter your password to confirm you would like to permanently delete your account.') }}
+                @if ($this->confirmsWith() === 'password')
+                    {{ __('This cannot be undone. Please enter your password to confirm you would like to permanently delete your account.') }}
+                @else
+                    {{ __('This cannot be undone. Please type your email address, :email, to confirm you would like to permanently delete your account.', ['email' => auth()->user()?->email]) }}
+                @endif
             </p>
 
             <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
+                @if ($this->confirmsWith() === 'password')
+                    <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
 
-                <x-text-input
-                    wire:model="password"
-                    id="password"
-                    name="password"
-                    type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
-                />
+                    <x-text-input
+                        wire:model="password"
+                        id="password"
+                        name="password"
+                        type="password"
+                        class="mt-1 block w-3/4"
+                        placeholder="{{ __('Password') }}"
+                    />
 
-                <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                    <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                @else
+                    <x-input-label for="delete_account_email" value="{{ __('Email address') }}" class="sr-only" />
+
+                    <x-text-input
+                        wire:model="email"
+                        id="delete_account_email"
+                        name="email"
+                        type="email"
+                        autocomplete="off"
+                        class="mt-1 block w-3/4"
+                        placeholder="{{ __('Email address') }}"
+                    />
+
+                    <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                @endif
             </div>
 
             <div class="mt-6 flex justify-end">

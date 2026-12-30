@@ -97,6 +97,34 @@ class AccountDeletionTest extends TestCase
         $this->assertNotNull($admin->fresh());
     }
 
+    public function test_google_accounts_without_a_password_confirm_with_their_email(): void
+    {
+        $user = User::factory()->create(['email' => 'Ama@example.com', 'password' => null, 'provider' => 'google', 'provider_id' => '9']);
+        $this->actingAs($user);
+
+        $form = Volt::test('profile.delete-user-form')->assertSee('type your email address')->assertDontSee('enter your password');
+        $form->call('deleteUser')->assertHasErrors('email');
+        $form->set('email', 'someone@example.com')->call('deleteUser')->assertHasErrors('email');
+        $this->assertNotNull($user->fresh());
+        $this->assertFalse($user->fresh()->trashed());
+
+        $form->set('email', ' ama@example.com ')->call('deleteUser')->assertHasNoErrors()->assertRedirect('/');
+        $this->assertGuest();
+        $this->assertTrue(User::withTrashed()->find($user->id)->trashed());
+    }
+
+    public function test_accounts_with_a_password_cannot_confirm_with_their_email(): void
+    {
+        // Linked to Google, but still has a password.
+        $user = User::factory()->create(['provider' => 'google', 'provider_id' => '10']);
+        $this->actingAs($user);
+
+        Volt::test('profile.delete-user-form')->assertSee('enter your password')
+            ->set('email', $user->email)->call('deleteUser')->assertHasErrors('password');
+
+        $this->assertFalse($user->fresh()->trashed());
+    }
+
     private function deleteAccount(User $user): void
     {
         $this->actingAs($user);
