@@ -4,7 +4,7 @@
     ogType="article"
     :ogImage="$post->featured_image_url"
     :ogImageAlt="$post->title"
-    :author="$post->author?->display_name"
+    :author="$byline['name'] ?? null"
     :publishedTime="($post->published_at ?? $post->created_at)->toIso8601String()"
     :modifiedTime="$post->updated_at->toIso8601String()"
     :section="$post->categories->isNotEmpty() ? $post->categories->first()->name : null"
@@ -43,7 +43,7 @@
                     Sponsored
                 </a>
             @elseif($post->is_contributed)
-                {{-- Contributor pieces carry a non-staff author's byline; creator pieces stay under staff. --}}
+                {{-- Contributor pieces carry a non-staff author's byline; creator pieces belong to staff but show the creator (Post::byline). --}}
                 @if($post->author && ! $post->author->is_staff && ! $post->author->is_super_admin)
                     <a href="{{ route('landing.contributors') }}" title="Written by a Topping Africa contributor and reviewed by our editors."
                        class="inline-flex items-center gap-1.5 mb-4 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-bold uppercase tracking-wide hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
@@ -63,14 +63,14 @@
             <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
                 {{-- Author & Meta --}}
                 <div class="flex items-center gap-4">
-                    @if($post->author)
-                        <img src="{{ $post->author->avatar_url }}" alt="{{ $post->author->display_name }}"
+                    @if($byline)
+                        <img src="{{ $byline['avatar'] }}" alt="{{ $byline['name'] }}"
                              class="w-10 h-10 rounded-full object-cover">
                         <div>
-                            @if($authorUrl = $post->author->contributorProfileUrl())
-                                <a href="{{ $authorUrl }}" rel="author" class="text-sm font-semibold text-gray-900 dark:text-white hover:text-primary transition-colors">{{ $post->author->display_name }}</a>
+                            @if($byline['url'])
+                                <a href="{{ $byline['url'] }}" rel="author" class="text-sm font-semibold text-gray-900 dark:text-white hover:text-primary transition-colors">{{ $byline['name'] }}</a>
                             @else
-                                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $post->author->display_name }}</span>
+                                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $byline['name'] }}</span>
                             @endif
                             <div class="flex items-center gap-2 text-xs text-muted dark:text-gray-400">
                                 <span>{{ ($post->published_at ?? $post->created_at)->format('M d, Y') }}</span>
@@ -186,19 +186,19 @@
                 <livewire:blog.post-reactions :post="$post" />
 
                 {{-- Author Box --}}
-                @if($post->author)
+                @if($byline)
                     <div class="mt-10 p-6 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-start gap-5">
-                        <img src="{{ $post->author->avatar_url }}" alt="{{ $post->author->display_name }}"
+                        <img src="{{ $byline['avatar'] }}" alt="{{ $byline['name'] }}"
                              class="w-16 h-16 rounded-full object-cover flex-shrink-0">
                         <div>
                             <h4 class="font-bold text-gray-900 dark:text-white mb-1">
-                                @if($authorUrl)
-                                    <a href="{{ $authorUrl }}" rel="author" class="hover:text-primary transition-colors">{{ $post->author->display_name }}</a>
+                                @if($byline['url'])
+                                    <a href="{{ $byline['url'] }}" rel="author" class="hover:text-primary transition-colors">{{ $byline['name'] }}</a>
                                 @else
-                                    {{ $post->author->display_name }}
+                                    {{ $byline['name'] }}
                                 @endif
                             </h4>
-                            <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ $post->author->bio ?? 'Contributing writer at ' . \App\Models\Setting::get('site_name', config('app.name')) . '.' }}</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{{ $byline['bio'] ?? 'Contributing writer at ' . \App\Models\Setting::get('site_name', config('app.name')) . '.' }}</p>
                         </div>
                     </div>
                 @endif

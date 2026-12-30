@@ -125,11 +125,13 @@ final class SchemaService
             ],
         ];
 
-        if ($post->author) {
-            $schema['author'] = [
-                '@type' => 'Person',
-                'name' => $post->author->name,
-            ];
+        if ($byline = $post->byline) {
+            $schema['author'] = array_filter([
+                // "Staff" stands for the publication, not a person.
+                '@type' => $byline['name'] === 'Staff' ? 'Organization' : 'Person',
+                'name' => $byline['name'] === 'Staff' ? $siteName : $byline['name'],
+                'url' => $byline['name'] === 'Staff' ? $siteUrl : $byline['url'],
+            ]);
         }
 
         if ($post->featured_image_url) {

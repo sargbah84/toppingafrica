@@ -109,6 +109,28 @@ class ReleasesTest extends TestCase
             ->assertSee('https://example.com/listen');
     }
 
+    public function test_creator_is_shown_as_author_instead_of_staff(): void
+    {
+        $staff = User::factory()->create(['name' => 'Eddie Editor', 'is_staff' => true, 'avatar' => 'https://example.com/eddie.jpg']);
+        $post = $this->release('My song', post: ['author_id' => $staff->id])->post;
+
+        $this->get('/'.$post->slug)->assertOk()
+            ->assertSee('Creator submission')
+            ->assertSee('<a href="'.route('creators.show', $this->creator->slug).'" rel="author"', false)
+            ->assertSee('Producer.')
+            ->assertDontSee('Staff')
+            ->assertDontSee('Eddie Editor');
+        $this->getJson('/search/suggest?q=song')->assertJsonPath('posts.0.author', 'Ada Beats');
+        $this->get('/feed')->assertOk()
+            ->assertSee('<dc:creator>Ada Beats</dc:creator>', false)
+            ->assertDontSee($staff->email);
+
+        // Editorial posts keep the Staff byline, without the editor's photo.
+        $own = Post::create(['author_id' => $staff->id, 'title' => 'Editorial', 'content' => 'x', 'post_type' => 'article', 'status' => 'published', 'published_at' => now()->subHour()]);
+        $this->assertSame('Staff', $own->byline['name']);
+        $this->get('/'.$own->slug)->assertOk()->assertSee('name=Staff', false)->assertDontSee('eddie.jpg')->assertDontSee('Eddie Editor');
+    }
+
     public function test_release_details_are_required_and_saved(): void
     {
         $this->actingAs($this->user);

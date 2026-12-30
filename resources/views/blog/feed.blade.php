@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
     <channel>
         <title>{{ \App\Models\Setting::get('site_name', config('app.name')) }}</title>
         <link>{{ config('app.url') }}</link>
@@ -16,8 +16,9 @@
             <description><![CDATA[{{ $post->excerpt ?? Str::limit(strip_tags($post->content), 300) }}]]></description>
             <pubDate>{{ $post->published_at->toRssString() }}</pubDate>
             <guid isPermaLink="true">{{ route('blog.show', $post->slug) }}</guid>
-            @if($post->author)
-            <author>{{ $post->author->email }} ({{ $post->author->display_name }})</author>
+            @if($post->byline)
+            {{-- dc:creator, because RSS <author> requires an email address. --}}
+            <dc:creator>{{ $post->byline['name'] }}</dc:creator>
             @endif
             @foreach($post->categories as $category)
             <category><![CDATA[{{ $category->name }}]]></category>

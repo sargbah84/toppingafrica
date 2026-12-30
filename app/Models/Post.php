@@ -169,6 +169,48 @@ class Post extends Model implements HasMedia
         return $this->belongsTo(User::class, 'author_id');
     }
 
+    /** The creator / contributor submission this post was made from, if any. */
+    public function submission(): HasOne
+    {
+        return $this->hasOne(CreatorSubmission::class);
+    }
+
+    /** The creator who submitted this post. Null for contributor pieces, which the contributor authors. */
+    public function submittingCreator(): ?Creator
+    {
+        return $this->is_contributed ? $this->submission?->creator : null;
+    }
+
+    /**
+     * Who readers see as the author. Creators' submissions belong to the
+     * editor who approved them (author_id) but are credited to the creator.
+     *
+     * @return array{name: string, url: ?string, avatar: string, bio: ?string}|null
+     */
+    public function getBylineAttribute(): ?array
+    {
+        $initials = fn (string $name) => 'https://ui-avatars.com/api/?name='.urlencode($name).'&background=000000&color=ffffff';
+
+        if ($creator = $this->submittingCreator()) {
+            return [
+                'name' => $creator->name,
+                'url' => in_array($creator->status, ['published', 'claimed'], true) ? route('creators.show', $creator->slug) : null,
+                'avatar' => $creator->profile_image_url ?: $initials($creator->name),
+                'bio' => filled($creator->bio) ? Str::limit(strip_tags($creator->bio), 220, '…', preserveWords: true) : null,
+            ];
+        }
+
+        return $this->author ? [
+            'name' => $this->author->display_name,
+            'url' => $this->author->contributorProfileUrl(),
+            // Staff write as "Staff", so their own photo isn't shown either.
+            'avatar' => $this->author->is_staff || $this->author->is_super_admin
+                ? $initials($this->author->display_name)
+                : $this->author->avatar_url,
+            'bio' => $this->author->bio,
+        ] : null;
+    }
+
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class);

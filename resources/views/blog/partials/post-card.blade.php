@@ -42,12 +42,12 @@
                 {{ $post->categories->first()->name }}
             </a>
         @endif
-        @if(isset($showAuthor) && $showAuthor && $post->author)
+        @if(isset($showAuthor) && $showAuthor && ($byline = $post->byline))
             <span class="text-gray-400">&#8226;</span>
-            @if($authorUrl = $post->author->contributorProfileUrl())
-                <a href="{{ $authorUrl }}" class="text-muted dark:text-gray-400 hover:text-primary transition-colors">By {{ $post->author->display_name }}</a>
+            @if($byline['url'])
+                <a href="{{ $byline['url'] }}" class="text-muted dark:text-gray-400 hover:text-primary transition-colors">By {{ $byline['name'] }}</a>
             @else
-                <span class="text-muted dark:text-gray-400">By {{ $post->author->display_name }}</span>
+                <span class="text-muted dark:text-gray-400">By {{ $byline['name'] }}</span>
             @endif
         @endif
     </div>

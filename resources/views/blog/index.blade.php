@@ -42,8 +42,8 @@
                         <a href="{{ route('blog.show', $post->slug) }}" class="hover:underline">{{ $post->title }}</a>
                     </h2>
                     <div class="flex items-center gap-2 text-xs text-gray-300">
-                        @if($post->author)
-                            <span>By <span class="text-white font-medium">{{ $post->author->display_name }}</span></span>
+                        @if($post->byline)
+                            <span>By <span class="text-white font-medium">{{ $post->byline['name'] }}</span></span>
                         @endif
                         <span>{{ ($post->published_at ?? $post->created_at)->format('M d, Y') }}</span>
                     </div>
@@ -268,8 +268,8 @@
                             </a>
                         @endif
                     </div>
-                    @if($mainTv->author)
-                        <p class="text-xs text-gray-400 mb-1">By {{ $mainTv->author->display_name }}</p>
+                    @if($mainTv->byline)
+                        <p class="text-xs text-gray-400 mb-1">By {{ $mainTv->byline['name'] }}</p>
                     @endif
                     <h3 class="text-xl font-bold leading-snug text-white mb-2">
                         <a href="{{ route('blog.show', $mainTv->slug) }}" class="hover:text-primary transition-colors line-clamp-2">
@@ -367,9 +367,9 @@
                                         {{ $post->categories->first()->name }}
                                     </a>
                                 @endif
-                                @if($post->author)
+                                @if($post->byline)
                                     <span class="text-gray-400">&#8226;</span>
-                                    <span class="text-gray-500 dark:text-gray-400">By {{ $post->author->display_name }}</span>
+                                    <span class="text-gray-500 dark:text-gray-400">By {{ $post->byline['name'] }}</span>
                                 @endif
                             </div>
                             <h3 class="text-base md:text-lg font-bold leading-snug text-gray-900 dark:text-white mb-1">

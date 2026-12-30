@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Creator;
-use App\Models\CreatorSubmission;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
@@ -320,9 +319,8 @@ class BlogController extends Controller
         }
 
         // Type, date and link of a creator's release
-        $release = $post->is_contributed
-            ? CreatorSubmission::where('post_id', $post->id)->where('kind', 'release')->first()
-            : null;
+        $release = $post->is_contributed && $post->submission?->isRelease() ? $post->submission : null;
+        $byline = $post->byline;
 
         // Sidebar data
         $popularPosts = Post::published()
@@ -338,7 +336,7 @@ class BlogController extends Controller
             ->take(5)
             ->get();
 
-        $view = view('blog.show', compact('post', 'relatedPosts', 'categories', 'popularPosts', 'topCreators', 'isPreview', 'release'));
+        $view = view('blog.show', compact('post', 'relatedPosts', 'categories', 'popularPosts', 'topCreators', 'isPreview', 'release', 'byline'));
 
         if (! $isPreview) {
             return $view;
@@ -415,11 +413,11 @@ class BlogController extends Controller
             ->with('author')
             ->latest('published_at')
             ->limit(5)
-            ->get(['id', 'title', 'slug', 'excerpt', 'featured_image', 'published_at', 'author_id'])
+            ->get(['id', 'title', 'slug', 'excerpt', 'featured_image', 'published_at', 'author_id', 'is_contributed'])
             ->map(fn ($p) => [
                 'title' => $p->title,
                 'excerpt' => Str::limit(strip_tags((string) $p->excerpt), 90),
-                'author' => $p->author?->display_name,
+                'author' => $p->byline['name'] ?? null,
                 'image' => $p->featured_image_thumbnail,
                 'url' => url('/'.$p->slug),
             ]);
