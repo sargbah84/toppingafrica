@@ -23,6 +23,9 @@ class User extends Authenticatable implements HasMedia, MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, InteractsWithMedia, LogsActivity, Notifiable, SoftDeletes;
 
+    /** Shown as the author of posts whose writer deleted their account. */
+    public const DELETED_NAME = 'Former contributor';
+
     public function registerMediaCollections(): void
     {
         // Profile photo uploaded from Dashboard → Settings.
@@ -115,7 +118,7 @@ class User extends Authenticatable implements HasMedia, MustVerifyEmail
      */
     public function hasContributorProfile(): bool
     {
-        if ($this->is_staff || $this->is_super_admin) {
+        if ($this->is_staff || $this->is_super_admin || $this->trashed()) {
             return false;
         }
 
@@ -222,7 +225,7 @@ class User extends Authenticatable implements HasMedia, MustVerifyEmail
             return 'Staff';
         }
 
-        return $this->name;
+        return $this->trashed() ? self::DELETED_NAME : $this->name;
     }
 
     public function getActivitylogOptions(): LogOptions

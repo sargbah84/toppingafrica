@@ -166,7 +166,8 @@ class Post extends Model implements HasMedia
 
     public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'author_id');
+        // Deleted accounts included, so their posts still get a (generic) byline.
+        return $this->belongsTo(User::class, 'author_id')->withTrashed();
     }
 
     /** The creator / contributor submission this post was made from, if any. */
@@ -191,6 +192,11 @@ class Post extends Model implements HasMedia
     {
         $initials = fn (string $name) => 'https://ui-avatars.com/api/?name='.urlencode($name).'&background=000000&color=ffffff';
 
+        // Submitted from an account that has since been deleted.
+        if ($this->is_contributed && $this->submission && ! $this->submission->user) {
+            return ['name' => User::DELETED_NAME, 'url' => null, 'avatar' => $initials(User::DELETED_NAME), 'bio' => null];
+        }
+
         if ($creator = $this->submittingCreator()) {
             return [
                 'name' => $creator->name,
@@ -204,10 +210,10 @@ class Post extends Model implements HasMedia
             'name' => $this->author->display_name,
             'url' => $this->author->contributorProfileUrl(),
             // Staff write as "Staff", so their own photo isn't shown either.
-            'avatar' => $this->author->is_staff || $this->author->is_super_admin
+            'avatar' => $this->author->is_staff || $this->author->is_super_admin || $this->author->trashed()
                 ? $initials($this->author->display_name)
                 : $this->author->avatar_url,
-            'bio' => $this->author->bio,
+            'bio' => $this->author->trashed() ? null : $this->author->bio,
         ] : null;
     }
 

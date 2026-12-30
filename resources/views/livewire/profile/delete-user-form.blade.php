@@ -1,6 +1,8 @@
 <?php
 
 use App\Livewire\Actions\Logout;
+use App\Models\User;
+use App\Services\AccountEraser;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Component;
 
@@ -11,13 +13,23 @@ new class extends Component
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(Logout $logout, AccountEraser $eraser): void
     {
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $user = Auth::user();
+
+        // Same rule as the admin users page.
+        if ($user->is_super_admin && User::where('is_super_admin', true)->count() <= 1) {
+            $this->addError('password', 'You are the only super admin, so this account cannot be deleted.');
+
+            return;
+        }
+
+        $logout();
+        $eraser->erase($user);
 
         $this->redirect('/', navigate: true);
     }
@@ -30,7 +42,7 @@ new class extends Component
         </h2>
 
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
+            {{ __('Your login, personal details and contributor profile will be permanently deleted, along with any articles or releases that aren\'t published yet. Any creator page you own will be taken offline. Published articles stay on the site, credited to "Former contributor". We keep records of paid orders, and newsletter subscriptions are separate.') }}
         </p>
     </header>
 
@@ -47,7 +59,7 @@ new class extends Component
             </h2>
 
             <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+                {{ __('This cannot be undone. Please enter your password to confirm you would like to permanently delete your account.') }}
             </p>
 
             <div class="mt-6">
