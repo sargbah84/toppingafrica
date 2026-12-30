@@ -335,4 +335,20 @@ class ManageCreatorsTest extends TestCase
         $base()->set('socialLinks', [['platform' => 'instagram', 'url' => 'https://instagram.com/adabeats', 'handle' => '']])->call('submit')->assertHasNoErrors();
         $this->assertSame(1, $user->claimedCreators()->count());
     }
+
+    public function test_owners_land_on_the_dashboard_after_editing_or_claiming(): void
+    {
+        $owner = User::factory()->create();
+        $creator = $this->makeCreator(['user_id' => $owner->id, 'name' => 'Ada Beats', 'status' => 'published']);
+        $creator->forceFill(['claim_token' => 'tok', 'claim_token_expires_at' => now()->addDay()])->save();
+        $bio = ['bio' => 'Accra producer making Afrobeats.'];
+
+        $this->actingAs($owner)->post(route('creators.claim.update-as-owner', $creator->id), $bio)->assertRedirect(route('dashboard'));
+        $this->assertSame($bio['bio'], $creator->fresh()->bio);
+
+        $this->post(route('creators.claim.update', 'tok'), $bio)->assertRedirect(route('dashboard'));
+        $this->get(route('creators.claim.register.show', 'tok'))->assertRedirect(route('dashboard'));
+        // The emailed link signs an existing owner in; it uses up the token.
+        $this->get(route('creators.claim', 'tok'))->assertRedirect(route('dashboard'));
+    }
 }

@@ -41,7 +41,7 @@ class CreatorClaimController extends Controller
                 'claim_token_expires_at' => null,
             ])->save();
 
-            return redirect()->route('creator.dashboard');
+            return redirect()->route('dashboard');
         }
 
         return view('creators.claim', compact('creator'));
@@ -79,7 +79,7 @@ class CreatorClaimController extends Controller
         // are logged in (e.g. coming from the creator dashboard), send them
         // to the dashboard.
         if (auth()->check()) {
-            return redirect()->route('creator.dashboard')
+            return redirect()->route('dashboard')
                 ->with('success', 'Your changes are live. Our team may review them shortly.');
         }
 
@@ -121,7 +121,7 @@ class CreatorClaimController extends Controller
                 ->with('success', 'Thanks! Your updated profile is back with our team for review.');
         }
 
-        return redirect()->route('creator.dashboard')
+        return redirect()->route('dashboard')
             ->with('success', 'Your changes are live. Our team may review them shortly.');
     }
 
@@ -189,7 +189,7 @@ class CreatorClaimController extends Controller
                 $this->linkCreatorToUser($creator, auth()->user());
             }
 
-            return redirect()->route('creator.dashboard');
+            return redirect()->route('dashboard');
         }
 
         $email = $creator->claimed_by_email;
