@@ -462,6 +462,55 @@ class CreatorSubmissionTest extends TestCase
         $this->assertSame('pending', $submission->fresh()->status);
     }
 
+    public function test_editor_can_switch_an_article_to_a_release_and_back(): void
+    {
+        Mail::fake();
+        [$user, $creator] = $this->creatorUser();
+        $this->actingAs($user)->post('/dashboard/articles', $this->payload($creator, ['kind' => 'article']));
+        $submission = CreatorSubmission::sole();
+        $releases = (string) Category::where('slug', 'press-releases')->value('id');
+
+        $panel = Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->set('kind', 'release')
+            ->assertSet('categoryId', $releases)
+            ->call('saveType')
+            ->assertHasErrors(['releaseType', 'releaseDate']);
+        $this->assertSame('article', $submission->fresh()->kind);
+
+        $panel->set('releaseType', 'music')->set('releaseDate', '2026-01-05')
+            ->call('saveType')->assertHasNoErrors()->assertSee('Saved.');
+        $this->assertSame('music', $submission->fresh()->release_type);
+
+        $panel->set('kind', 'article')->assertSet('categoryId', '')->call('saveType');
+        $this->assertSame('article', $submission->fresh()->kind);
+        $this->assertNull($submission->fresh()->release_type);
+
+        // Unsaved edits aren't lost when publishing, and details stay editable afterwards.
+        $panel->set('kind', 'release')->set('releaseType', 'book')->call('approveAndPublish')->assertHasNoErrors();
+        $this->assertSame('book', $submission->fresh()->release_type);
+        $this->get('/releases')->assertSee($submission->title);
+
+        $panel->call('open', $submission->reference)->set('releaseType', 'event')->call('saveType')->assertHasNoErrors();
+        $this->assertSame('event', $submission->fresh()->release_type);
+    }
+
+    public function test_contributor_piece_cannot_become_a_release(): void
+    {
+        $submission = CreatorSubmission::create([
+            'user_id' => User::factory()->create()->id, 'kind' => 'article', 'title' => 'Essay', 'body' => 'Text.', 'status' => 'pending',
+        ]);
+
+        Livewire::actingAs(User::factory()->create(['is_staff' => true]))
+            ->test(CreatorSubmissions::class)
+            ->call('open', $submission->reference)
+            ->assertDontSee('Save type')
+            ->set('kind', 'release')->set('releaseType', 'music')->set('releaseDate', '2026-01-05')
+            ->call('saveType')->assertHasErrors('kind');
+        $this->assertSame('article', $submission->fresh()->kind);
+    }
+
     public function test_ai_review_failure_is_shown_in_the_panel(): void
     {
         config(['services.anthropic.key' => 'test-key']);

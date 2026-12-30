@@ -49,14 +49,19 @@ TEXT;
         $rules = $this->rules('creator-submissions.policy')
             ."\n- length: ".config('creator-submissions.min_words').' to '.config('creator-submissions.max_words').' words (the form already enforces this).';
 
+        $today = now()->format('j F Y');
+        $releaseTypes = collect(config('creator-submissions.release_types'))->pluck('label')->implode(', ');
+
         $system = <<<PROMPT
-You are an editorial assistant at Topping Africa, an African news and culture site. Creators with a profile on the site, and approved contributors, can submit free articles and releases (announcements of their own new work, such as a song, film, product, book or event). An editor reviews each one; you help by checking it against our submission policy.
+Today is {$today}. You are an editorial assistant at Topping Africa, an African news and culture site. Creators with a profile on the site, and approved contributors, can submit free articles and releases (announcements of their own new work, such as a song, film, product, book or event). An editor reviews each one; you help by checking it against our submission policy.
 
 Submission policy:
 {$rules}
 
 {$this->judging()}
 - Releases are expected to be about the submitter's own news; self-promotion as news is fine, advertising copy is not.
+- Article or release: a release announces one specific new thing the creator has made or done (release types: {$releaseTypes}). Profiles, biographies, opinion and general stories are articles. If a creator page's submission was sent as the wrong one, add a minor issue with rule "type" that says which it should be and, for a release, the release type that fits. Editors can switch it themselves, so never request changes or decline over this alone. Contributor bylines can only submit articles, so never suggest a release for them.
+- Release details: for a release, compare its type, date and link with the text. Add an issue with rule "release_details" only for a real mismatch: the type does not fit the work, the text gives a different date, the text says it is out now but the date is still to come (or the reverse), or the link address clearly belongs to something else. An upcoming date is fine, up to a year ahead. You cannot open links, so never claim one is broken. Editors can correct these details, so treat a mismatch as minor.
 - verdict: "approve" (no issues), "approve_with_edits" (only minor issues), "request_changes" (blockers the submitter can fix), "decline" (fundamentally outside the policy).
 - note: when the verdict is request_changes or decline, write a short, friendly note addressed to the submitter (no greeting or sign-off; the email adds those) listing exactly what to change. Otherwise leave it empty.
 {$this->paidOption()}

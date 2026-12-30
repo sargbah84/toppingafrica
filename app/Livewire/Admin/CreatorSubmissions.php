@@ -52,6 +52,15 @@ class CreatorSubmissions extends Component
     /** Category the post is filed under; required to publish without opening the editor. */
     public string $categoryId = '';
 
+    /** Article or release, and the release's details, as edited in the panel. */
+    public string $kind = 'article';
+
+    public string $releaseType = '';
+
+    public string $releaseDate = '';
+
+    public string $releaseUrl = '';
+
     public function mount(): void
     {
         // Opened from an email link or after a page refresh.
@@ -76,9 +85,11 @@ class CreatorSubmissions extends Component
 
         $this->openReference = $submission?->reference ?? '';
         $this->reviewNote = (string) $submission?->review_note;
-        $this->categoryId = $submission?->isRelease()
-            ? (string) Category::active()->where('slug', self::RELEASE_CATEGORY)->value('id')
-            : '';
+        $this->categoryId = $submission?->isRelease() ? $this->releaseCategoryId() : '';
+        $this->kind = $submission?->kind ?? 'article';
+        $this->releaseType = (string) $submission?->release_type;
+        $this->releaseDate = (string) $submission?->release_date?->toDateString();
+        $this->releaseUrl = (string) $submission?->release_url;
         $this->loadAiReview($submission);
         $this->resetValidation();
     }
@@ -87,6 +98,59 @@ class CreatorSubmissions extends Component
     {
         $this->openReference = '';
         $this->aiReview = [];
+    }
+
+    /** Moves the category along with the type, unless the editor picked another one. */
+    public function updatedKind(string $kind): void
+    {
+        $releases = $this->releaseCategoryId();
+
+        if ($kind === 'release' && $this->categoryId === '') {
+            $this->categoryId = $releases;
+        } elseif ($kind !== 'release' && $this->categoryId === $releases) {
+            $this->categoryId = '';
+        }
+    }
+
+    /** Switches between article and release, or corrects a release's details; also after approval. */
+    public function saveType(): void
+    {
+        $submission = $this->current();
+        $this->applyType($submission);
+        $this->showStoredAiReview($submission);
+
+        session()->flash('type_saved', 'Saved.');
+    }
+
+    private function applyType(CreatorSubmission $submission): void
+    {
+        $this->validate([
+            'kind' => ['required', Rule::in($submission->isContributorPiece() ? ['article'] : array_keys(config('creator-submissions.kinds')))],
+            'releaseType' => ['exclude_unless:kind,release', 'required', Rule::in(array_keys(config('creator-submissions.release_types')))],
+            'releaseDate' => ['exclude_unless:kind,release', 'required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:+1 year'],
+            'releaseUrl' => ['exclude_unless:kind,release', 'nullable', 'url:http,https', 'max:500'],
+        ], [
+            'kind.in' => 'Contributor pieces can only be articles.',
+            'releaseDate.before_or_equal' => 'The release date can be up to a year from now.',
+        ], ['releaseType' => 'release type', 'releaseDate' => 'release date', 'releaseUrl' => 'release link']);
+
+        $isRelease = $this->kind === 'release';
+        $submission->fill([
+            'kind' => $this->kind,
+            'release_type' => $isRelease ? $this->releaseType : null,
+            'release_date' => $isRelease ? $this->releaseDate : null,
+            'release_url' => $isRelease ? ($this->releaseUrl ?: null) : null,
+        ]);
+
+        if ($submission->isDirty()) {
+            $submission->save();
+            activity()->performedOn($submission)->log("Set type of creator submission {$submission->reference} to {$submission->kind_label}");
+        }
+    }
+
+    private function releaseCategoryId(): string
+    {
+        return (string) Category::active()->where('slug', self::RELEASE_CATEGORY)->value('id');
     }
 
     /** Checks the open submission against the submission policy (see RunsAiReview). */
@@ -106,6 +170,7 @@ class CreatorSubmissions extends Component
             return redirect()->route('admin.blog.posts.edit', $submission->post_id);
         }
 
+        $this->applyType($submission); // in case it was changed but not saved
         $this->createDraft($submission);
 
         return redirect()->route('admin.blog.posts.edit', $submission->post_id);
@@ -124,6 +189,8 @@ class CreatorSubmissions extends Component
             ['categoryId' => ['required', Rule::exists('categories', 'id')->where('is_active', true)]],
             ['categoryId.required' => 'Choose a category to publish this under.'],
         );
+
+        $this->applyType($submission); // in case it was changed but not saved
 
         // Don't put a post live with missing images: leave the draft for the editor to fix.
         if (! $this->createDraft($submission)) {

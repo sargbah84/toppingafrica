@@ -147,6 +147,50 @@
                         @endif
                     </dl>
 
+                    @if($selected->creator_id && $selected->status !== 'declined')
+                        @php $input = 'w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm'; @endphp
+                        <form wire:submit="saveType" class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-3">
+                            <div>
+                                <label for="submission-kind" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Type <span class="font-normal text-gray-500">(releases are listed on the Releases page)</span></label>
+                                <select id="submission-kind" wire:model.live="kind" class="{{ $input }}">
+                                    @foreach(config('creator-submissions.kinds') as $key => $label)
+                                        <option value="{{ $key }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                @error('kind') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            @if($kind === 'release')
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label for="submission-release-type" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Release type</label>
+                                        <select id="submission-release-type" wire:model="releaseType" class="{{ $input }}">
+                                            <option value="">Choose…</option>
+                                            @foreach(config('creator-submissions.release_types') as $key => $option)
+                                                <option value="{{ $key }}">{{ $option['label'] }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('releaseType') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div>
+                                        <label for="submission-release-date" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Release date</label>
+                                        <input id="submission-release-date" type="date" wire:model="releaseDate" class="{{ $input }}">
+                                        @error('releaseDate') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="submission-release-url" class="block font-medium text-gray-700 dark:text-gray-300 mb-1">Release link <span class="font-normal text-gray-500">(optional, shown as a button)</span></label>
+                                    <input id="submission-release-url" type="url" wire:model="releaseUrl" maxlength="500" placeholder="https://" class="{{ $input }}">
+                                    @error('releaseUrl') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                                </div>
+                            @endif
+                            <div class="flex items-center gap-3">
+                                <button type="submit" wire:loading.attr="disabled"
+                                        class="inline-flex items-center px-4 py-2 rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-900/30 disabled:opacity-60">Save type</button>
+                                @if(session('type_saved')) <span class="text-green-700 dark:text-green-300">{{ session('type_saved') }}</span> @endif
+                            </div>
+                        </form>
+                    @endif
+
                     <div>
                         <h3 class="font-semibold text-gray-900 dark:text-white mb-2">
                             Their text
