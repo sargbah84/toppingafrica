@@ -141,6 +141,8 @@ Route::post('/creators/{slug}/qr-card/track', [CreatorController::class, 'trackQ
     ->middleware('throttle:30,1')
     ->name('creators.qr-card.track');
 Route::get('/creators/{slug}/avatar', [CreatorController::class, 'avatar'])->name('creators.avatar');
+// Renamed creator page; keeps links and QR cards already shared working.
+Route::permanentRedirect('/creators/nasser-kizito', '/creators/rowan-melody');
 Route::get('/creators/{slug}', [CreatorController::class, 'show'])->name('creators.show');
 Route::post('/creators/{slug}/request-claim', [CreatorController::class, 'requestClaim'])
     ->middleware('throttle:5,1')

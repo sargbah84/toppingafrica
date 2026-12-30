@@ -351,4 +351,9 @@ class ManageCreatorsTest extends TestCase
         // The emailed link signs an existing owner in; it uses up the token.
         $this->get(route('creators.claim', 'tok'))->assertRedirect(route('dashboard'));
     }
+
+    public function test_renamed_creator_page_redirects_to_its_new_address(): void
+    {
+        $this->get('/creators/nasser-kizito')->assertStatus(301)->assertRedirect('/creators/rowan-melody');
+    }
 }
