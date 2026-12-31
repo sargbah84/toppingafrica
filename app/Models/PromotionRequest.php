@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasAiReview;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\URL;
@@ -95,6 +96,20 @@ class PromotionRequest extends Model implements HasMedia
         $this->addMediaCollection('assets');
     }
 
+    /**
+     * Promotion packages this user ordered, not sponsored articles. Includes
+     * orders placed while logged out, if they've proved the email is theirs.
+     */
+    public function scopeBoostsOf(Builder $query, User $user): Builder
+    {
+        return $query
+            ->where('promo_type', '!=', self::SPONSORED_ARTICLE)
+            ->where(fn (Builder $q) => $q
+                ->where('user_id', $user->id)
+                ->when($user->hasVerifiedEmail(), fn (Builder $q) => $q
+                    ->orWhere(fn (Builder $q) => $q->whereNull('user_id')->where('email', $user->email))));
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -180,9 +195,28 @@ class PromotionRequest extends Model implements HasMedia
         return $this->promo_type === self::SPONSORED_ARTICLE;
     }
 
+    /** Published: the buyer can see their links and results. */
+    public function isDelivered(): bool
+    {
+        return in_array($this->status, ['live', 'completed'], true);
+    }
+
     /** Status as shown to the buyer in their dashboard. */
     public function getBuyerStatusAttribute(): string
     {
+        // Promotion packages (boosts): we make the content, and some are paid before review.
+        if (! $this->isSponsoredArticle()) {
+            return match ($this->status) {
+                'inquiry' => 'In review',
+                'invoiced' => 'Approved, waiting for payment',
+                'pending_payment' => 'Payment not finished',
+                'paid' => 'Paid, starting soon',
+                'in_production' => 'Being made',
+                'live' => 'Live',
+                default => $this->status_label,
+            };
+        }
+
         return match ($this->status) {
             'inquiry' => 'In review',
             'changes_requested' => 'Changes requested: edit and resubmit',

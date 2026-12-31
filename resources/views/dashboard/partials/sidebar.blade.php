@@ -7,7 +7,7 @@
 
     Menu items are gated by Spatie role via $user->hasRole(). A regular
     user sees the MAIN + ACCOUNT sections. A creator additionally sees
-    the CREATOR section with their page, stats and perks.
+    the CREATOR section with their page, stats, boosts and perks.
     Future roles (author, editor) will get their own sections
     when we build those surfaces.
 
@@ -39,6 +39,7 @@
                 @foreach([
                     ['My page', 'dashboard.my-page', 'creators.claim.edit-as-owner'],
                     ['Stats', 'dashboard.stats', 'dashboard.stats'],
+                    ['Boosts', 'dashboard.boosts', 'dashboard.boosts'],
                     ['Perks', 'dashboard.perks', 'dashboard.perks'],
                 ] as [$label, $route, $activeOn])
                     <li>

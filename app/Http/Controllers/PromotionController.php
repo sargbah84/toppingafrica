@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Concerns\VerifiesTurnstile;
+use App\Livewire\Admin\ManagePromotions;
 use App\Models\Page;
 use App\Models\PromotionRequest;
 use App\Services\Promotions\PromotionCheckout;
@@ -72,6 +73,27 @@ class PromotionController extends Controller
                 ['What about music rights on YouTube?', 'Spotlight videos may include clips of your song. Please make sure your distributor won\'t block it — if your music is registered with YouTube Content ID, ask your distributor to allowlist the Topping Africa channel.'],
                 ['Which currencies and payment methods do you accept?', 'Prices are in US dollars. We accept all major cards plus Apple Pay and Google Pay, and your bank converts from your local currency.'],
             ],
+        ]);
+    }
+
+    /** A creator's own boosts, in their dashboard. */
+    public function mine(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $user->hasRole('creator')) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('dashboard.boosts', [
+            'boosts' => PromotionRequest::boostsOf($user)
+                ->with(['post' => fn ($q) => $q->withCount('views')])
+                ->latest()
+                ->get(),
+            'canPayOnline' => $this->checkout->isEnabled(),
+            'deliverableLabels' => ManagePromotions::DELIVERABLES,
+            'metricLabels' => ManagePromotions::METRICS,
+            'fromPrice' => PromotionRequest::formatMoney(min(array_column(config('promotions.packages'), 'price'))),
         ]);
     }
 

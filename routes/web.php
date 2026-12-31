@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard/settings', [DashboardController::class, 'settings'])->name('dashboard.settings');
     Route::get('/dashboard/stats', [DashboardController::class, 'stats'])->name('dashboard.stats');
     Route::get('/dashboard/my-page', [DashboardController::class, 'myPage'])->name('dashboard.my-page');
+    Route::get('/dashboard/boosts', [PromotionController::class, 'mine'])->name('dashboard.boosts');
     Route::get('/dashboard/perks', [DashboardController::class, 'perks'])->name('dashboard.perks');
     Route::get('/dashboard/sponsored', [SponsoredArticleController::class, 'index'])->name('dashboard.sponsored');
 
