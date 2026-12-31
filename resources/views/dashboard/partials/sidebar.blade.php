@@ -7,14 +7,15 @@
 
     Menu items are gated by Spatie role via $user->hasRole(). A regular
     user sees the MAIN + ACCOUNT sections. A creator additionally sees
-    the CREATOR section with their page, stats, opportunities, boosts and perks.
+    the CREATOR section with their page, stats, perks, opportunities and boosts.
     Future roles (author, editor) will get their own sections
     when we build those surfaces.
 
     Logout is a form POST to the existing /logout route.
 --}}
 @php($user = auth()->user())
-<aside class="w-full sm:w-56 flex-shrink-0">
+{{-- Stays in view while scrolling, below the impersonation bar when that shows. --}}
+<aside class="w-full sm:w-56 flex-shrink-0 sm:self-start sm:sticky {{ session()->has('impersonating_from') ? 'sm:top-14' : 'sm:top-4' }}">
     <nav class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3">
 
         {{-- MAIN section --}}
@@ -39,9 +40,9 @@
                 @foreach(array_filter([
                     ['My page', 'dashboard.my-page', 'creators.claim.edit-as-owner'],
                     ['Stats', 'dashboard.stats', 'dashboard.stats'],
+                    ['Perks', 'dashboard.perks', 'dashboard.perks'],
                     \App\Models\Opportunity::isOpenToCreators() ? ['Opportunities', 'dashboard.opportunities', 'dashboard.opportunities'] : null,
                     ['Boosts', 'dashboard.boosts', 'dashboard.boosts'],
-                    ['Perks', 'dashboard.perks', 'dashboard.perks'],
                 ]) as [$label, $route, $activeOn])
                     <li>
                         <a href="{{ route($route) }}"
