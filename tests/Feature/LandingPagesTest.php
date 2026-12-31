@@ -40,6 +40,14 @@ class LandingPagesTest extends TestCase
         $this->get('/free-press-release')->assertSee('publish 5 press releases');
     }
 
+    public function test_creator_profile_page_covers_the_dashboard_and_discloses_postigniter(): void
+    {
+        $this->get('/creator-profile')
+            ->assertSee('Opportunities to apply for')
+            ->assertSee('Stats that tell you something')
+            ->assertSee('which has the same owner as Topping Africa');
+    }
+
     public function test_sitemap_lists_landing_pages(): void
     {
         $this->get('/sitemap.xml')
