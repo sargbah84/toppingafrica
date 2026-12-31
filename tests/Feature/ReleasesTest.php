@@ -61,11 +61,11 @@ class ReleasesTest extends TestCase
         ];
     }
 
-    public function test_releases_page_takes_over_from_trending(): void
+    public function test_releases_page_exists_and_trending_goes_to_explore(): void
     {
         $this->assertSame('releases', Page::byTemplate('releases')->slug);
         $this->assertSame('Releases', Category::where('slug', 'press-releases')->value('name'));
-        $this->get('/trending')->assertStatus(301)->assertRedirect(url('/releases'));
+        $this->get('/trending')->assertStatus(301)->assertRedirect(url('/explore'));
         $this->get('/releases')->assertOk()->assertSee('No releases yet');
     }
 

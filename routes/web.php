@@ -37,8 +37,8 @@ Route::get('/tag/{slug}', [BlogController::class, 'tag'])->name('blog.tag');
 // to route('creators.index') (sitemap, schema markup,
 // homepage carousel, footer, etc.) automatically follows the canonical slug
 // the admin has chosen — even after a slug rename.
-// The Trending page was replaced by Releases.
-Route::get('/trending', fn () => redirect(template_url('releases', '/'), 301));
+// The Trending page is gone; Explore lists all articles.
+Route::get('/trending', fn () => redirect('/explore', 301));
 
 Route::get('/_creators-redirect', function (Request $request) {
     $target = template_url('creators', '/');
