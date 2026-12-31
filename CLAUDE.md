@@ -44,7 +44,7 @@ php artisan media:import-s3 [--fresh]    # import S3 images into media library
 ### Stack
 - **Backend:** Laravel 12, PHP 8.2+, Livewire 3 + Volt
 - **Frontend:** Blade templates, Alpine.js, Tailwind CSS 3, TipTap editor
-- **Database:** SQLite (dev) / MySQL (prod), in-memory SQLite for tests
+- **Database:** SQLite (dev) / MySQL (prod), local MySQL for tests
 - **Auth:** Laravel Breeze + Spatie Permission (roles: super-admin, editor, author)
 - **Media:** Spatie Media Library with S3 storage
 - **AI:** OpenAI (gpt-4o), Perplexity (sonar-pro), Anthropic (claude-sonnet) via service classes
@@ -76,4 +76,4 @@ Five analyzer classes in `app/Services/Blog/Seo/` each score a category (0-100) 
 - `SecurityHeaders` — adds HSTS, X-Frame-Options, etc. to responses
 
 ### Testing
-PHPUnit 11 with SQLite in-memory. Test suites in `tests/Feature/` and `tests/Unit/`. Uses `RefreshDatabase` trait.
+PHPUnit 11 on a local MySQL database, `toppingafrica_test` (set in `phpunit.xml`; it must exist, and tests wipe it). Runs share that database, so never run two at once against it. Test suites in `tests/Feature/` and `tests/Unit/`. Uses `RefreshDatabase` trait.
