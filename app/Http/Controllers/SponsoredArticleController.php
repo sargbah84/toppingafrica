@@ -203,7 +203,7 @@ class SponsoredArticleController extends Controller
         activity()->performedOn($promotion)->causedBy($request->user())->log("Sponsored article {$promotion->reference} resubmitted after changes");
 
         try {
-            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+            Mail::to(config('promotions.notify_email') ?: contact_email())
                 ->send(new SponsoredArticleReviewMail($promotion, 'resubmitted'));
         } catch (\Throwable $e) {
             Log::error('Sponsored article resubmitted email failed', ['reference' => $promotion->reference, 'error' => $e->getMessage()]);

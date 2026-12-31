@@ -100,7 +100,7 @@ class CreatorSubmissionController extends Controller
         activity()->performedOn($submission)->causedBy($user)->log("Creator submission {$submission->reference} resubmitted after changes");
 
         try {
-            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+            Mail::to(config('promotions.notify_email') ?: contact_email())
                 ->send(new CreatorSubmissionMail($submission, 'resubmitted'));
         } catch (\Throwable $e) {
             Log::error('Creator submission resubmitted email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);
@@ -174,7 +174,7 @@ class CreatorSubmissionController extends Controller
 
         try {
             Mail::to($user->email)->send(new CreatorSubmissionMail($submission, 'received'));
-            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+            Mail::to(config('promotions.notify_email') ?: contact_email())
                 ->send(new CreatorSubmissionMail($submission, 'admin'));
         } catch (\Throwable $e) {
             Log::error('Creator submission email failed', ['reference' => $submission->reference, 'error' => $e->getMessage()]);

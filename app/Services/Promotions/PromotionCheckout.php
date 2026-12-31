@@ -131,6 +131,6 @@ class PromotionCheckout
 
     protected function notifyAddress(): string
     {
-        return config('promotions.notify_email') ?: (string) config('mail.from.address');
+        return config('promotions.notify_email') ?: contact_email();
     }
 }

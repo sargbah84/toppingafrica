@@ -69,7 +69,7 @@ class TechProductClaimController extends Controller
         }
 
         try {
-            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))->send(new TechProductClaimMail($claim, 'admin'));
+            Mail::to(config('promotions.notify_email') ?: contact_email())->send(new TechProductClaimMail($claim, 'admin'));
         } catch (\Throwable $e) {
             Log::error('Tech product claim email failed', ['claim' => $claim->id, 'error' => $e->getMessage()]);
         }

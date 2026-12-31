@@ -8,6 +8,7 @@ use App\Livewire\Admin\ManageTechProducts;
 use App\Livewire\EditOwnedTechProduct;
 use App\Mail\TechProductClaimMail;
 use App\Models\Page;
+use App\Models\Setting;
 use App\Models\TechProduct;
 use App\Models\TechProductClaim;
 use App\Models\User;
@@ -88,10 +89,12 @@ class TechProductClaimTest extends TestCase
 
     public function test_other_claims_wait_for_an_editor_who_approves_one_owner(): void
     {
+        config(['promotions.notify_email' => null]);
+        Setting::set('contact_email', 'desk@example.com');
         [$owner, $rival] = User::factory()->count(2)->create();
         $claim = $this->claim($owner);
         $this->claim($rival);
-        Mail::assertSent(TechProductClaimMail::class, fn ($mail) => $mail->type === 'admin');
+        Mail::assertSent(TechProductClaimMail::class, fn ($mail) => $mail->type === 'admin' && $mail->hasTo('desk@example.com'));
         $this->assertNull($this->product->fresh()->user_id);
 
         // Sending it twice doesn't create a second claim.

@@ -100,7 +100,7 @@ class ContributorApplicationController extends Controller
 
         try {
             Mail::to($user->email)->send(new ContributorApplicationMail($application, 'received'));
-            Mail::to(config('promotions.notify_email') ?: config('mail.from.address'))
+            Mail::to(config('promotions.notify_email') ?: contact_email())
                 ->send(new ContributorApplicationMail($application, 'admin'));
         } catch (\Throwable $e) {
             Log::error('Contributor application email failed', ['reference' => $application->reference, 'error' => $e->getMessage()]);
