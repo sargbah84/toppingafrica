@@ -80,24 +80,24 @@ final class InternalLinkSuggester
         $topic = strtolower($topic);
 
         $categories = [
-            'africa-news' => [
+            'news-updates' => [
                 'name' => 'Africa News',
-                'url' => '/category/africa-news',
+                'url' => '/category/news-updates',
                 'keywords' => ['africa', 'african', 'continent', 'news', 'breaking', 'update', 'report'],
             ],
-            'entertainment' => [
+            'arts-entertainment' => [
                 'name' => 'Entertainment',
-                'url' => '/category/entertainment',
+                'url' => '/category/arts-entertainment',
                 'keywords' => ['music', 'film', 'movie', 'nollywood', 'afrobeats', 'celebrity', 'entertainment', 'artist', 'concert', 'festival'],
             ],
-            'business' => [
+            'business-economy' => [
                 'name' => 'Business & Economy',
-                'url' => '/category/business',
+                'url' => '/category/business-economy',
                 'keywords' => ['business', 'economy', 'startup', 'investment', 'trade', 'finance', 'market', 'entrepreneur', 'funding', 'gdp'],
             ],
-            'technology' => [
+            'technology-innovation' => [
                 'name' => 'Technology',
-                'url' => '/category/technology',
+                'url' => '/category/technology-innovation',
                 'keywords' => ['tech', 'technology', 'digital', 'fintech', 'startup', 'innovation', 'ai', 'software', 'mobile', 'app'],
             ],
             'sports' => [
@@ -105,24 +105,24 @@ final class InternalLinkSuggester
                 'url' => '/category/sports',
                 'keywords' => ['sports', 'football', 'soccer', 'afcon', 'athletics', 'basketball', 'cricket', 'rugby', 'olympics', 'player'],
             ],
-            'health' => [
+            'health-wellness' => [
                 'name' => 'Health & Wellness',
-                'url' => '/category/health',
+                'url' => '/category/health-wellness',
                 'keywords' => ['health', 'wellness', 'medical', 'disease', 'hospital', 'vaccine', 'nutrition', 'fitness', 'mental health'],
             ],
-            'politics' => [
+            'politics-governance' => [
                 'name' => 'Politics & Governance',
-                'url' => '/category/politics',
+                'url' => '/category/politics-governance',
                 'keywords' => ['politics', 'government', 'election', 'president', 'parliament', 'policy', 'democracy', 'leadership', 'governance'],
             ],
-            'culture' => [
+            'lifestyle-culture' => [
                 'name' => 'Culture & Lifestyle',
-                'url' => '/category/culture',
+                'url' => '/category/lifestyle-culture',
                 'keywords' => ['culture', 'lifestyle', 'fashion', 'food', 'tradition', 'heritage', 'art', 'travel', 'tourism', 'diaspora'],
             ],
-            'opinion' => [
+            'features-opinions' => [
                 'name' => 'Opinion & Editorial',
-                'url' => '/category/opinion',
+                'url' => '/category/features-opinions',
                 'keywords' => ['opinion', 'editorial', 'analysis', 'commentary', 'perspective', 'debate'],
             ],
         ];

@@ -58,9 +58,7 @@
     @if($mostPopular->isNotEmpty())
     <section class="max-w-container mx-auto px-4 py-10">
         <div class="mb-6">
-            <span class="inline-block w-8 h-[3px] bg-primary mr-2 align-middle"></span>
-            <span class="text-xs font-semibold uppercase tracking-wider text-primary">Trending</span>
-            <h2 class="text-3xl font-black text-gray-900 dark:text-white mt-1">Most Popular</h2>
+            <h2 class="text-3xl font-black text-gray-900 dark:text-white">Most Popular</h2>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
             @foreach($mostPopular as $post)

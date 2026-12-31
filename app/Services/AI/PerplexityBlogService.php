@@ -222,6 +222,7 @@ final class PerplexityBlogService implements BlogGeneratorInterface
     private function getSystemPrompt(): string
     {
         $categories = $this->availableCategoriesLabel();
+        $sections = Category::linkList();
 
         return <<<PROMPT
 You are an expert SEO content writer for Topping Africa, a leading African news, entertainment, business, technology, and culture magazine.
@@ -256,16 +257,8 @@ CONTENT RULES:
 19. IMPORTANT — Listicle / comparison posts: If the post is a list (e.g., "Top 10 African Tech Startups", "Best African Music Festivals"), ensure entries are well-researched and relevant to the African context.
 20. CREATOR PROFILES: When creator profile data is provided, use ONLY the supplied data — do NOT fabricate details. Link to their Topping Africa profile pages using: <a href="PROFILE_URL">Creator Name</a>. Creator profile links count as valuable internal links.
 
-AVAILABLE TOPPING AFRICA SECTIONS (use these for internal references):
-- Africa News: https://toppingafrica.com/category/africa-news
-- Entertainment: https://toppingafrica.com/category/entertainment
-- Business & Economy: https://toppingafrica.com/category/business
-- Technology: https://toppingafrica.com/category/technology
-- Sports: https://toppingafrica.com/category/sports
-- Health & Wellness: https://toppingafrica.com/category/health
-- Politics & Governance: https://toppingafrica.com/category/politics
-- Culture & Lifestyle: https://toppingafrica.com/category/culture
-- Opinion & Editorial: https://toppingafrica.com/category/opinion
+AVAILABLE TOPPING AFRICA SECTIONS (link only to these category pages, exactly as written):
+{$sections}
 
 Available categories to choose from: {$categories}
 

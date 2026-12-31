@@ -67,6 +67,14 @@ class Category extends Model
         return $slug;
     }
 
+    /** The real category pages, one per line, for AI prompts that add internal links. */
+    public static function linkList(): string
+    {
+        return static::active()->ordered()->whereHas('posts', fn ($q) => $q->published())->get()
+            ->map(fn (Category $category) => "- {$category->name}: ".route('blog.category', $category->slug))
+            ->implode("\n");
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'parent_id');

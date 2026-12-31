@@ -371,6 +371,47 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Old addresses
+    |--------------------------------------------------------------------------
+    |
+    | Addresses that older articles, search engines and visitors use but that
+    | don't exist. Each one redirects to the real slug, unless a category or
+    | page with that slug is created later.
+    |
+    */
+
+    'category_aliases' => [
+        'africa-news' => 'news-updates',
+        'news' => 'news-updates',
+        'agriculture' => 'agriculture-food-security',
+        'business' => 'business-economy',
+        'culture' => 'lifestyle-culture',
+        'lifestyle' => 'lifestyle-culture',
+        'education' => 'education-youth',
+        'entertainment' => 'arts-entertainment',
+        'arts-and-entertainment' => 'arts-entertainment',
+        'features' => 'features-opinions',
+        'features-and-opinions' => 'features-opinions',
+        'opinion' => 'features-opinions',
+        'health' => 'health-wellness',
+        'politics' => 'politics-governance',
+        'releases' => 'press-releases',
+        'science' => 'science-environment',
+        'society' => 'society-human-rights',
+        'society-and-human-rights' => 'society-human-rights',
+        'technology' => 'technology-innovation',
+        'travel' => 'travel-tourism',
+        'travel-and-tourism' => 'travel-tourism',
+    ],
+
+    'page_aliases' => [
+        'about' => 'about-us',
+        'contact' => 'about-us',
+        'contact-us' => 'about-us',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Reactions
     |--------------------------------------------------------------------------
     |

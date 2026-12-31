@@ -13,6 +13,7 @@ use App\Services\Blog\PostViewTracker;
 use App\Services\ContentShortcodeParser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -250,7 +251,7 @@ class BlogController extends Controller
         return $query->take($slots)->get();
     }
 
-    public function show(Request $request, string $slug): View|Response
+    public function show(Request $request, string $slug): View|Response|RedirectResponse
     {
         // Check for a published page first (or draft with preview token)
         $page = Page::where('slug', $slug)->first();
@@ -288,7 +289,14 @@ class BlogController extends Controller
         $post = Post::where('slug', $slug)
             ->with('author', 'categories', 'tags')
             ->withCount('views')
-            ->firstOrFail();
+            ->first();
+
+        if (! $post) {
+            $target = config('blog.page_aliases')[$slug] ?? null;
+            abort_unless($target && Page::where('slug', $target)->first()?->isPublished(), 404);
+
+            return redirect()->route('blog.show', $target, 301);
+        }
 
         // Unpublished posts open as a preview for their author and the team
         // (or via a signed link); everyone else gets a 404.
@@ -348,11 +356,18 @@ class BlogController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function category(string $slug): View
+    public function category(string $slug): View|RedirectResponse
     {
         $category = Category::where('slug', $slug)->active()
             ->withCount(['posts' => fn ($q) => $q->published()])
-            ->firstOrFail();
+            ->first();
+
+        if (! $category) {
+            $target = config('blog.category_aliases')[$slug] ?? null;
+            abort_unless($target && Category::where('slug', $target)->active()->exists(), 404);
+
+            return redirect()->route('blog.category', $target, 301);
+        }
 
         $posts = Post::published()
             ->whereHas('categories', fn ($q) => $q->where('categories.id', $category->id))
