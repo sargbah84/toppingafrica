@@ -15,6 +15,7 @@
         </div>
     @endforeach
 </div>
+<p class="mt-3 text-right"><a href="{{ route('dashboard.stats') }}" class="text-sm font-semibold text-primary hover:underline">See all stats →</a></p>
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
     @if($overview['todo'] !== [])

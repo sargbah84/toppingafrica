@@ -7,7 +7,7 @@
 
     Menu items are gated by Spatie role via $user->hasRole(). A regular
     user sees the MAIN + ACCOUNT sections. A creator additionally sees
-    the CREATOR section with their perks.
+    the CREATOR section with their page, stats and perks.
     Future roles (author, editor) will get their own sections
     when we build those surfaces.
 
@@ -30,24 +30,30 @@
             </li>
         </ul>
 
-        {{-- CREATOR section — only for users with the creator role.
-             "My Profiles" is intentionally not here — the Dashboard link
-             above already takes creators to their profile cards. --}}
+        {{-- CREATOR section — only for users with the creator role. --}}
         @if($user->hasRole('creator'))
             <div class="mt-4 mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
                 Creator
             </div>
             <ul class="space-y-1">
-                <li>
-                    <a href="{{ route('dashboard.perks') }}"
-                       class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
-                              {{ request()->routeIs('dashboard.perks')
-                                 ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
-                                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white' }}">
-                        Perks
-                        <span class="ml-1 text-[10px] uppercase tracking-wide text-green-600 dark:text-green-400">free</span>
-                    </a>
-                </li>
+                @foreach([
+                    ['My page', 'dashboard.my-page', 'creators.claim.edit-as-owner'],
+                    ['Stats', 'dashboard.stats', 'dashboard.stats'],
+                    ['Perks', 'dashboard.perks', 'dashboard.perks'],
+                ] as [$label, $route, $activeOn])
+                    <li>
+                        <a href="{{ route($route) }}"
+                           class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
+                                  {{ request()->routeIs($activeOn)
+                                     ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
+                                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white' }}">
+                            {{ $label }}
+                            @if($route === 'dashboard.perks')
+                                <span class="ml-1 text-[10px] uppercase tracking-wide text-green-600 dark:text-green-400">free</span>
+                            @endif
+                        </a>
+                    </li>
+                @endforeach
             </ul>
         @endif
 

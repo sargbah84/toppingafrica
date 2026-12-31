@@ -1,13 +1,34 @@
+@php($inDashboard = ($ownPages ?? collect())->isNotEmpty())
 <x-layouts.blog
-    title="Claim Your Profile"
+    :title="($authenticatedEdit ?? false) ? 'My page' : 'Claim Your Profile'"
     :metaDescription="'Claim and customize your Topping Africa creator profile.'"
     :noindex="true"
 >
 
 <section class="max-w-container mx-auto px-4 py-8">
-    <div class="max-w-2xl mx-auto">
-        <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 md:p-8">
-            <h1 class="text-2xl font-black text-gray-900 dark:text-white mb-1">Claim Your Profile</h1>
+    <div @class(['flex flex-col sm:flex-row gap-6' => $inDashboard, 'max-w-2xl mx-auto' => ! $inDashboard])>
+        @if($inDashboard)
+            @include('dashboard.partials.sidebar')
+        @endif
+
+        <div class="flex-1 min-w-0 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6 md:p-8">
+            @if($inDashboard && $ownPages->count() > 1)
+                <nav class="flex flex-wrap gap-2 mb-5" aria-label="Your pages">
+                    @foreach($ownPages as $page)
+                        <a href="{{ route('creators.claim.edit-as-owner', ['creatorId' => $page->id]) }}" @if($page->is($creator)) aria-current="page" @endif
+                           class="px-3 py-1.5 text-xs font-semibold rounded-md transition-colors {{ $page->is($creator)
+                                ? 'bg-primary text-white'
+                                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600' }}">{{ $page->name }}</a>
+                    @endforeach
+                </nav>
+            @endif
+
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
+                <h1 class="text-2xl font-black text-gray-900 dark:text-white">{{ $inDashboard ? 'My page' : (($authenticatedEdit ?? false) ? 'Edit profile' : 'Claim Your Profile') }}</h1>
+                @if($inDashboard && $creator->status === 'published')
+                    <a href="{{ route('creators.show', $creator->slug) }}" target="_blank" class="text-sm font-semibold text-primary hover:underline">View live page →</a>
+                @endif
+            </div>
             <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
                 Hi {{ $creator->name }}! Update your profile below. Changes go live immediately and our team may review them.
             </p>

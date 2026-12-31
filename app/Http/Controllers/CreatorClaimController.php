@@ -61,6 +61,10 @@ class CreatorClaimController extends Controller
         return view('creators.claim', [
             'creator' => $creator,
             'authenticatedEdit' => true,
+            // The owner gets the dashboard menu; staff editing someone else's page don't.
+            'ownPages' => $creator->user_id === auth()->id()
+                ? auth()->user()->claimedCreators()->orderBy('name')->get()
+                : collect(),
         ]);
     }
 
