@@ -216,7 +216,7 @@ class CreatorSubmissionTest extends TestCase
             ->assertSee('Set up your creator page');
     }
 
-    public function test_monthly_limit_points_to_sponsored_articles(): void
+    public function test_monthly_limit_points_creators_to_boosting(): void
     {
         Mail::fake();
         [$user, $creator] = $this->creatorUser();
@@ -230,8 +230,8 @@ class CreatorSubmissionTest extends TestCase
 
         $this->actingAs($user)->get('/dashboard/articles/new')
             ->assertOk()
-            ->assertSee('Submit a sponsored article')
-            ->assertSee(route('sponsored.create'), false);
+            ->assertSee('See boost options')
+            ->assertDontSee(route('sponsored.create'), false);
 
         // Allowance resets next month.
         $this->travelTo(now()->addMonthNoOverflow()->startOfMonth()->addDay());

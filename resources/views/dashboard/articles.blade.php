@@ -18,7 +18,7 @@
                         </p>
                     @endif
                 </div>
-                @if($eligible)
+                @if($eligible && ($remaining > 0 || ! $user->hasRole('creator')))
                     <a href="{{ $remaining > 0 ? route('creator-submissions.create') : route('sponsored.create') }}"
                        class="inline-flex items-center justify-center px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition-colors">
                         {{ $remaining > 0 ? 'Submit an article or release' : 'Publish a sponsored article' }}
@@ -36,8 +36,7 @@
                 <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center">
                     <h2 class="text-base font-bold text-gray-900 dark:text-white mb-2">Publish your story on Topping Africa — free</h2>
                     <p class="text-sm text-gray-500 dark:text-gray-400 max-w-lg mx-auto">
-                        Creators with a live Topping Africa page can submit {{ config('creator-submissions.monthly_limit') }} articles or releases a month for free,
-                        and approved contributors can write for us under their own name.
+                        Creators with a live Topping Africa page can submit {{ config('creator-submissions.monthly_limit') }} articles or releases a month for free{{ $user->hasRole('creator') ? '.' : ', and approved contributors can write for us under their own name.' }}
                     </p>
                     @if($contributorApplication?->status === 'pending')
                         <p class="mt-3 text-sm text-amber-700 dark:text-amber-300">Your contributor application ({{ $contributorApplication->reference }}) is being reviewed.</p>

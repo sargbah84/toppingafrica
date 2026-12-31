@@ -96,6 +96,8 @@
                         @endforeach
                     </div>
 
+                    @include('dashboard.partials.creator-overview')
+
                     {{-- Claim another --}}
                     <div class="mt-6 text-center">
                         <a href="{{ template_url('creators') }}" class="text-sm font-semibold text-primary hover:underline">

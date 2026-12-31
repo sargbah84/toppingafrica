@@ -34,6 +34,7 @@
         {{-- Profile Card --}}
         <div class="relative"
              x-data="{ shareOpen: false, qrOpen: false, claimOpen: {{ session('success') || $errors->has('email') || $errors->has('turnstile') ? 'true' : 'false' }} }"
+             x-init="$nextTick(() => { if (window.location.hash === '#qr-card') qrOpen = true })"
              x-on:creator-updated.window="setTimeout(() => window.location.reload(), 300)"
              x-on:open-qr-modal.window="qrOpen = true">
 

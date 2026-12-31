@@ -7,8 +7,8 @@
 
     Menu items are gated by Spatie role via $user->hasRole(). A regular
     user sees the MAIN + ACCOUNT sections. A creator additionally sees
-    the CREATOR section with their perks
-    (soon). Future roles (author, editor) will get their own sections
+    the CREATOR section with their perks.
+    Future roles (author, editor) will get their own sections
     when we build those surfaces.
 
     Logout is a form POST to the existing /logout route.
@@ -39,10 +39,13 @@
             </div>
             <ul class="space-y-1">
                 <li>
-                    <a href="#" title="Coming soon"
-                       class="block px-3 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white transition-colors">
+                    <a href="{{ route('dashboard.perks') }}"
+                       class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
+                              {{ request()->routeIs('dashboard.perks')
+                                 ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
+                                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white' }}">
                         Perks
-                        <span class="ml-1 text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">soon</span>
+                        <span class="ml-1 text-[10px] uppercase tracking-wide text-green-600 dark:text-green-400">free</span>
                     </a>
                 </li>
             </ul>
@@ -67,6 +70,10 @@
                     <span class="ml-1 text-[10px] uppercase tracking-wide text-green-600 dark:text-green-400">free</span>
                 </a>
             </li>
+            {{-- Creators aren't offered these two: they publish free and boost
+                 releases instead. One who already ordered a sponsored article
+                 keeps the link so they can follow it. --}}
+            @if(! $user->hasRole('creator') || $user->promotionRequests()->where('promo_type', \App\Models\PromotionRequest::SPONSORED_ARTICLE)->exists())
             <li>
                 <a href="{{ route('dashboard.sponsored') }}"
                    class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
@@ -76,6 +83,8 @@
                     Sponsored articles
                 </a>
             </li>
+            @endif
+            @unless($user->hasRole('creator'))
             <li>
                 <a href="{{ route('contributor.apply') }}"
                    class="block px-3 py-2 rounded-md text-sm font-medium transition-colors
@@ -85,6 +94,7 @@
                     Contributor program
                 </a>
             </li>
+            @endunless
         </ul>
 
         {{-- ACCOUNT section (divider + items at the bottom, for everyone) --}}

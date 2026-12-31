@@ -60,6 +60,7 @@ Route::post('/creators/claim/{token}/register', [CreatorClaimController::class, 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/settings', [DashboardController::class, 'settings'])->name('dashboard.settings');
+    Route::get('/dashboard/perks', [DashboardController::class, 'perks'])->name('dashboard.perks');
     Route::get('/dashboard/sponsored', [SponsoredArticleController::class, 'index'])->name('dashboard.sponsored');
 
     // Sponsored articles need a verified account so submissions can't be

@@ -20,8 +20,8 @@ use Illuminate\View\View;
  * Free articles / releases from creators who own a live creator page,
  * and from approved contributors (screened via ContributorApplication).
  * Always reviewed by an editor; links are published rel="ugc nofollow".
- * Past the monthly allowance, creators are pointed at the paid
- * Sponsored Article instead.
+ * Past the monthly allowance, creators are pointed at boosting a
+ * published piece; other contributors at the paid Sponsored Article.
  */
 class CreatorSubmissionController extends Controller
 {
