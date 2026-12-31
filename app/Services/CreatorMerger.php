@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Creator;
+use App\Models\CreatorRedirect;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -92,6 +93,10 @@ final class CreatorMerger
             if ($fromHasPhoto && ($photoFromDuplicate || ! $intoHasPhoto) && ($media = $from->getFirstMedia('profile_image'))) {
                 $media->move($into, 'profile_image');
             }
+
+            // The duplicate's address, and any that already led to it, now lead to the kept page.
+            CreatorRedirect::where('creator_id', $from->id)->update(['creator_id' => $into->id]);
+            CreatorRedirect::updateOrCreate(['slug' => $from->slug], ['creator_id' => $into->id]);
 
             $from->delete(); // cascades whatever wasn't moved (duplicate links, etc.)
         });

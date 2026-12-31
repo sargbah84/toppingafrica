@@ -74,6 +74,13 @@ class Creator extends Model implements HasMedia
                 $creator->slug = $slug;
             }
         });
+
+        // Keep links to the old address working after a rename.
+        static::updated(function (Creator $creator): void {
+            if ($creator->wasChanged('slug') && filled($creator->getOriginal('slug'))) {
+                CreatorRedirect::updateOrCreate(['slug' => $creator->getOriginal('slug')], ['creator_id' => $creator->id]);
+            }
+        });
     }
 
     public function registerMediaCollections(): void

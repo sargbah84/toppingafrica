@@ -105,6 +105,27 @@ class CreatorAliasAndMergeTest extends TestCase
         $this->assertSame('Comedian from Port Harcourt.', $keep->bio);
     }
 
+    public function test_old_addresses_lead_to_the_kept_creator_after_merges_and_renames(): void
+    {
+        $first = $this->creator('First Name', ['status' => 'published']);
+        $second = $this->creator('Second Name', ['status' => 'published']);
+        $kept = $this->creator('Kept Name', ['status' => 'published']);
+
+        app(CreatorMerger::class)->merge($first, $second);
+        app(CreatorMerger::class)->merge($second->refresh(), $kept);
+        $kept->refresh()->update(['slug' => 'new-name']);
+
+        foreach (['first-name', 'second-name', 'kept-name'] as $old) {
+            $this->get("/creators/{$old}")->assertStatus(301)->assertRedirect(route('creators.show', 'new-name'));
+        }
+        $this->get('/creators/new-name')->assertOk();
+        $this->get('/creators/never-existed')->assertNotFound();
+
+        // Not to a page visitors can't open.
+        $kept->update(['status' => 'pending']);
+        $this->get('/creators/first-name')->assertNotFound();
+    }
+
     public function test_merge_moves_views(): void
     {
         $keep = $this->creator('Sheilah Gashumba');

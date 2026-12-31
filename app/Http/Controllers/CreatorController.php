@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Concerns\VerifiesTurnstile;
 use App\Mail\CreatorClaimInvite;
 use App\Models\Creator;
+use App\Models\CreatorRedirect;
 use App\Models\CreatorSubmission;
 use App\Services\Creator\CreatorQrCodeService;
 use App\Services\ViewTracker;
@@ -57,7 +58,7 @@ class CreatorController extends Controller
         ]));
     }
 
-    public function show(string $slug, Request $request): View
+    public function show(string $slug, Request $request): View|RedirectResponse
     {
         $creator = Creator::with('socialLinks')
             ->where('slug', $slug)
@@ -65,7 +66,15 @@ class CreatorController extends Controller
                 $q->where('status', 'published')->orWhere('status', 'claimed');
             })
             ->withCount('followers')
-            ->firstOrFail();
+            ->first();
+
+        if (! $creator) {
+            // A renamed or merged page: send visitors to where it lives now.
+            $target = CreatorRedirect::with('creator')->where('slug', $slug)->first()?->creator;
+            abort_unless(in_array($target?->status, ['published', 'claimed'], true) && $target->slug !== $slug, 404);
+
+            return redirect()->route('creators.show', $target->slug, 301);
+        }
 
         $isFollowing = $creator->isFollowedBy(auth()->user());
 
