@@ -73,7 +73,7 @@
 
             <p class="text-xs text-gray-500 dark:text-gray-400">
                 We check listings before adding them, but other organisations run them. Never pay to apply. If something looks wrong,
-                <a href="mailto:{{ config('mail.from.address') }}?subject={{ rawurlencode('Problem with an opportunity') }}" class="text-primary hover:underline">tell us</a>.
+                <a href="mailto:{{ contact_email() }}?subject={{ rawurlencode('Problem with an opportunity') }}" class="text-primary hover:underline">tell us</a>.
             </p>
         </div>
     </div>

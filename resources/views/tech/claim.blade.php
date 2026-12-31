@@ -12,7 +12,7 @@
         @if(session('success'))
             <div class="mt-6 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-4 text-sm text-green-700 dark:text-green-300" role="status">{{ session('success') }}</div>
         @elseif($product->user_id !== null)
-            <p class="mt-6 text-gray-700 dark:text-gray-300">This product is already managed by its team. If you think that's a mistake, <a href="mailto:{{ config('mail.from.address') }}" class="text-primary hover:underline">contact us</a>.</p>
+            <p class="mt-6 text-gray-700 dark:text-gray-300">This product is already managed by its team. If you think that's a mistake, <a href="mailto:{{ contact_email() }}" class="text-primary hover:underline">contact us</a>.</p>
         @elseif($pending)
             <p class="mt-6 text-gray-700 dark:text-gray-300">We're checking your claim and will email you at {{ auth()->user()->email }}.</p>
         @else

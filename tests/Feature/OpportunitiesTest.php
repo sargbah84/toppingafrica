@@ -184,6 +184,7 @@ class OpportunitiesTest extends TestCase
     public function test_creators_see_live_listings_with_their_matches_first(): void
     {
         Setting::set(Opportunity::OPEN_SETTING, '1');
+        Setting::set('contact_email', 'hello@topping.example');
         $this->opportunity(['title' => 'Ghana music', 'countries' => ['Ghana'], 'categories' => ['Music'], 'deadline' => '2027-03-01']);
         $this->opportunity(['title' => 'Everyone today', 'deadline' => '2027-01-10', 'type' => 'event']);
         $this->opportunity(['title' => 'Kenya only', 'countries' => ['Kenya']]);
@@ -192,7 +193,7 @@ class OpportunitiesTest extends TestCase
         $this->opportunity(['title' => 'Only suggested', 'status' => 'pending', 'discovery_note' => 'Editor note']);
 
         $user = $this->creator();
-        $response = $this->actingAs($user)->get('/dashboard/opportunities')->assertOk()->assertSee('Closes today');
+        $response = $this->actingAs($user)->get('/dashboard/opportunities')->assertOk()->assertSee('Closes today')->assertSee('mailto:hello@topping.example');
         $this->assertSame(['Everyone today', 'Ghana music'], $response->viewData('matches')->pluck('title')->all());
         $this->assertSame(['Kenya only'], $response->viewData('others')->pluck('title')->all());
 

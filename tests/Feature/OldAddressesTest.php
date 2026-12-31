@@ -47,6 +47,7 @@ class OldAddressesTest extends TestCase
 
         Page::create(['title' => 'Contact', 'slug' => 'contact', 'status' => 'published', 'template' => 'default']);
         $this->get('/contact')->assertOk();
+        $this->get('/contact-us')->assertStatus(301)->assertRedirect(url('/contact'));
     }
 
     public function test_ai_writers_are_only_given_real_category_links(): void

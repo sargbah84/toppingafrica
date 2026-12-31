@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Page;
+use App\Models\Setting;
 
 if (! function_exists('plain_text')) {
     /**
@@ -38,6 +39,14 @@ if (! function_exists('template_url')) {
         }
 
         return url('/'.$page->slug);
+    }
+}
+
+if (! function_exists('contact_email')) {
+    /** Where visitors can write to us (Admin -> Settings). Mail is sent from a no-reply address, so never show that one. */
+    function contact_email(): string
+    {
+        return (string) (Setting::get('contact_email') ?: config('mail.from.address'));
     }
 }
 

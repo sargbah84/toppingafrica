@@ -54,7 +54,7 @@
                                         <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                                             We've emailed your invoice with payment details.
                                             Can't find it? Check your spam folder, or email
-                                            <a href="mailto:{{ config('mail.from.address') }}?subject={{ rawurlencode('Invoice for '.$submission->reference) }}" class="text-primary hover:underline">{{ config('mail.from.address') }}</a>
+                                            <a href="mailto:{{ contact_email() }}?subject={{ rawurlencode('Invoice for '.$submission->reference) }}" class="text-primary hover:underline">{{ contact_email() }}</a>
                                             quoting {{ $submission->reference }} and we'll resend it.
                                         </p>
                                     @endif

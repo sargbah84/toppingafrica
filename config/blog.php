@@ -406,8 +406,8 @@ return [
 
     'page_aliases' => [
         'about' => 'about-us',
-        'contact' => 'about-us',
-        'contact-us' => 'about-us',
+        'contact' => 'about-us', // until a Contact page exists
+        'contact-us' => 'contact',
     ],
 
     /*

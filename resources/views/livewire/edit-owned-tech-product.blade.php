@@ -12,7 +12,7 @@
                 <a href="{{ route('tech.show', $product->slug) }}" class="text-sm font-semibold text-primary hover:underline">View page</a>
             @endif
         </div>
-        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Your changes go live right away, and our team checks them afterwards. To change the name, website, country or category, <a href="mailto:{{ config('mail.from.address') }}" class="text-primary hover:underline">email us</a>.</p>
+        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Your changes go live right away, and our team checks them afterwards. To change the name, website, country or category, <a href="mailto:{{ contact_email() }}" class="text-primary hover:underline">email us</a>.</p>
 
         @if(session('success'))
             <div class="mt-6 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-4 text-sm text-green-700 dark:text-green-300" role="status">{{ session('success') }}</div>
