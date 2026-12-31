@@ -12,6 +12,10 @@ use App\Mail\CreatorProfileLive;
 use App\Mail\CreatorProfileReviewMail;
 use App\Models\Creator;
 use App\Models\CreatorCandidate;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Arr;
+use App\Models\User;
 use App\Services\Blog\SubmissionReviewService;
 use App\Services\ClaudeBioService;
 use App\Services\CreatorAvatarService;
@@ -35,6 +39,12 @@ class ManageCreators extends Component
 {
     use RunsAiReview;
     use WithPagination;
+
+    /** Activity log entry that marks a creator's edits as approved. */
+    private const EDITS_APPROVED = 'Creator edits approved';
+
+    /** Logged fields that aren't part of an owner's edit. */
+    private const HIDDEN_EDIT_FIELDS = ['user_id', 'status', 'profile_image_url'];
 
     #[Url]
     public string $search = '';
@@ -882,16 +892,17 @@ class ManageCreators extends Component
 
     public function bulkApprove(): void
     {
-        $creators = Creator::whereIn('id', $this->selected)->whereIn('status', ['pending', 'changes_requested'])->get();
+        $selected = Creator::whereIn('id', $this->selected)->get();
+        [$creators, $live] = $selected->partition(fn (Creator $creator) => in_array($creator->status, ['pending', 'changes_requested'], true));
+        $edited = $live->where('pending_claim_edit', true);
 
-        foreach ($creators as $creator) {
-            $this->publishCreator($creator);
-        }
+        $creators->each(fn (Creator $creator) => $this->publishCreator($creator));
+        $edited->each(fn (Creator $creator) => $this->clearPendingEdits($creator));
 
         $this->selected = [];
         $this->selectAll = false;
 
-        session()->flash('success', "{$creators->count()} creators published.");
+        session()->flash('success', "{$creators->count()} creators published.".($edited->isNotEmpty() ? " Edits approved for {$edited->count()}." : ''));
     }
 
     public function approveClaim(int $id): void
@@ -937,6 +948,7 @@ class ManageCreators extends Component
     public function openReviewModal(int $id): void
     {
         $creator = Creator::findOrFail($id);
+        $this->previewingCreatorId = null;
         $this->reviewingCreatorId = $creator->id;
         $this->reviewingCreatorName = $creator->name;
         $this->showReviewModal = true;
@@ -972,10 +984,9 @@ class ManageCreators extends Component
             return;
         }
 
-        // Filter out fields we don't want admins to roll back via this UI
-        // (e.g. user_id changes are managed elsewhere).
+        // Ownership and status are managed elsewhere, and a replaced photo is gone.
         $rollbackable = collect($oldValues)
-            ->except(['user_id', 'status'])
+            ->except([...self::HIDDEN_EDIT_FIELDS, 'photo'])
             ->toArray();
 
         if (empty($rollbackable)) {
@@ -984,41 +995,78 @@ class ManageCreators extends Component
             return;
         }
 
-        $creator->update($rollbackable);
+        $creator->update(Arr::except($rollbackable, 'social_links'));
+
+        if (isset($rollbackable['social_links'])) {
+            DB::transaction(function () use ($creator, $rollbackable): void {
+                $creator->socialLinks()->delete();
+                $creator->socialLinks()->createMany($rollbackable['social_links']);
+            });
+        }
 
         session()->flash('success', 'Rolled back '.count($rollbackable)." field(s) on {$creator->name}.");
     }
 
-    /**
-     * Mark a pending edit as reviewed without rolling back — used when
-     * staff have eyeballed the changes and they look fine.
-     */
-    public function markReviewed(int $id): void
+    /** Accept a creator's edits, which are already live, and clear the flag. */
+    public function approveEdits(int $id): void
     {
         $creator = Creator::findOrFail($id);
-        $creator->update(['pending_claim_edit' => false]);
+        $this->clearPendingEdits($creator);
 
         $this->closeReviewModal();
-        session()->flash('success', "{$creator->name}'s changes marked as reviewed.");
+        $this->closePreview();
+        session()->flash('success', "{$creator->name}'s edits approved.");
+    }
+
+    private function clearPendingEdits(Creator $creator): void
+    {
+        if (! $creator->pending_claim_edit) {
+            return;
+        }
+
+        $creator->update(['pending_claim_edit' => false]);
+        activity()->performedOn($creator)->log(self::EDITS_APPROVED);
     }
 
     /**
-     * Computed property: the activity log entries for the creator
-     * currently being reviewed in the modal.
+     * What the owner changed since their edits were last approved, newest first.
+     * Staff edits and entries with nothing to show are left out.
+     *
+     * @return Collection<int, array{activity: Activity, changes: array<string, array{old: mixed, new: mixed}>}>
      */
-    public function getReviewActivitiesProperty()
+    public function getReviewActivitiesProperty(): Collection
     {
-        if (! $this->reviewingCreatorId) {
+        $creator = $this->reviewingCreatorId ? Creator::find($this->reviewingCreatorId) : null;
+        if (! $creator) {
             return collect();
         }
 
-        return Activity::query()
-            ->where('subject_type', Creator::class)
-            ->where('subject_id', $this->reviewingCreatorId)
+        $log = fn () => Activity::query()->where('subject_type', $creator->getMorphClass())->where('subject_id', $creator->id);
+        $lastApproval = (int) $log()->where('description', self::EDITS_APPROVED)->max('id');
+
+        return $log()->with('causer')
+            ->where('id', '>', $lastApproval)
             ->where('description', 'like', 'Creator updated%')
-            ->orderByDesc('created_at')
+            ->latest('id')
             ->limit(20)
-            ->get();
+            ->get()
+            ->reject(fn (Activity $activity) => $activity->causer instanceof User
+                && $activity->causer_id !== $creator->user_id
+                && ($activity->causer->is_staff || $activity->causer->is_super_admin))
+            ->map(function (Activity $activity): array {
+                $old = $activity->changes()['old'] ?? [];
+
+                return [
+                    'activity' => $activity,
+                    // The automatic log reports profile_image_url as changed on every save; real photo changes log "photo".
+                    'changes' => collect($activity->changes()['attributes'] ?? [])
+                        ->except(self::HIDDEN_EDIT_FIELDS)
+                        ->map(fn ($new, string $field) => ['old' => $old[$field] ?? null, 'new' => $new])
+                        ->all(),
+                ];
+            })
+            ->filter(fn (array $entry) => $entry['changes'] !== [])
+            ->values();
     }
 
     public function edit(int $id): void

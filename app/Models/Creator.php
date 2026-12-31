@@ -93,6 +93,12 @@ class Creator extends Model implements HasMedia
         return $this->hasMany(CreatorSocialLink::class);
     }
 
+    /** The saved links as plain rows, for the change log and for restoring them. */
+    public function linkSnapshot(): array
+    {
+        return $this->socialLinks()->orderBy('id')->get(['platform', 'url', 'handle', 'follower_count'])->toArray();
+    }
+
     /**
      * The User who has claimed and registered this creator profile.
      * Null when the creator has not yet been claimed, or has been claimed

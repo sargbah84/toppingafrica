@@ -208,6 +208,12 @@
                                     </button>
                                 @endif
                                 @if($creator->pending_claim_edit)
+                                    @if(in_array($creator->status, ['published', 'claimed'], true))
+                                        <button type="button" wire:click="approveEdits({{ $creator->id }})" title="Approve edits" aria-label="Approve edits by {{ $creator->name }}"
+                                                class="p-1.5 rounded text-green-600 hover:text-green-800 hover:bg-green-50 dark:text-green-400 dark:hover:text-green-300 dark:hover:bg-green-900/20">
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                                        </button>
+                                    @endif
                                     <button type="button" wire:click="openReviewModal({{ $creator->id }})" title="Review pending edits" aria-label="Review pending edits for {{ $creator->name }}"
                                             class="p-1.5 rounded text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/20">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Zm3.75 11.625a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg>
@@ -1108,6 +1114,12 @@
                                 <button type="button"
                                         @click="window.tcModal.confirm(@js('Unpublish '.$previewCreator->name.'? The profile will be hidden from the site and moved back to pending.'), {variant:'warning', confirmText:'Unpublish'}).then(ok => ok && $wire.unpublish({{ $previewCreator->id }}))"
                                         class="px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/30 rounded hover:bg-amber-200 dark:hover:bg-amber-900/50">Unpublish</button>
+                                @if($previewCreator->pending_claim_edit)
+                                    <button type="button" wire:click="openReviewModal({{ $previewCreator->id }})"
+                                            class="px-3 py-1.5 text-xs font-semibold text-orange-800 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 rounded hover:bg-orange-200 dark:hover:bg-orange-900/50">Review edits</button>
+                                    <button type="button" wire:click="approveEdits({{ $previewCreator->id }})"
+                                            class="px-3 py-1.5 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700">Approve edits</button>
+                                @endif
                             @endif
                             <button type="button" wire:click="edit({{ $previewCreator->id }})"
                                     class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded hover:bg-indigo-700">Edit</button>
@@ -1180,56 +1192,43 @@
                     </div>
 
                     <div class="px-6 py-4 max-h-[60vh] overflow-y-auto">
-                        @forelse($this->reviewActivities as $activity)
-                            @php
-                                $changes = $activity->changes();
-                                $oldValues = $changes['old'] ?? [];
-                                $newValues = $changes['attributes'] ?? [];
-                                $causerName = $activity->causer?->name ?? 'System';
-                            @endphp
+                        <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">
+                            These changes are already live. Approve to keep them, or roll back what you don't want first.
+                        </p>
+                        @forelse($this->reviewActivities as ['activity' => $activity, 'changes' => $changes])
                             <div class="mb-4 rounded-md border border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800/50">
                                 <div class="flex items-start justify-between mb-3">
-                                    <div>
-                                        <div class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                                            {{ $activity->created_at->diffForHumans() }} &middot; by {{ $causerName }}
-                                        </div>
+                                    <div class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                        {{ $activity->created_at->diffForHumans() }} &middot; by {{ $activity->causer?->name ?? 'someone using the claim link' }}
                                     </div>
-                                    <button type="button"
-                                            @click="window.tcModal.confirm(@js('Roll back this edit? The previous values will be restored.'), {variant:'warning', confirmText:'Roll back'}).then(ok => ok && $wire.rollbackActivity({{ $activity->id }}))"
-                                            class="px-2.5 py-1 text-xs font-semibold text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 rounded hover:bg-orange-200 dark:hover:bg-orange-900/50 transition-colors">
-                                        Roll back
-                                    </button>
+                                    @if(array_diff(array_keys($changes), ['photo']))
+                                        <button type="button"
+                                                @click="window.tcModal.confirm(@js('Roll back this edit? The previous values will be restored.'), {variant:'warning', confirmText:'Roll back'}).then(ok => ok && $wire.rollbackActivity({{ $activity->id }}))"
+                                                class="px-2.5 py-1 text-xs font-semibold text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 rounded hover:bg-orange-200 dark:hover:bg-orange-900/50 transition-colors">
+                                            Roll back
+                                        </button>
+                                    @endif
                                 </div>
 
-                                @if(empty($newValues))
-                                    <p class="text-xs text-gray-400 italic">No field changes recorded.</p>
-                                @else
-                                    <div class="space-y-2">
-                                        @foreach($newValues as $field => $newValue)
-                                            <div class="text-xs">
-                                                <div class="font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ $field }}</div>
-                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                                    <div class="rounded bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-2 py-1.5">
-                                                        <div class="text-[10px] uppercase tracking-wide text-red-700 dark:text-red-400 font-semibold mb-0.5">Before</div>
-                                                        <div class="text-gray-700 dark:text-gray-300 break-words">
-                                                            {{ is_scalar($oldValues[$field] ?? null) ? ($oldValues[$field] ?: '—') : json_encode($oldValues[$field] ?? null) }}
-                                                        </div>
+                                <div class="space-y-2">
+                                    @foreach($changes as $field => $change)
+                                        <div class="text-xs">
+                                            <div class="font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ \Illuminate\Support\Str::ucfirst(str_replace('_', ' ', $field)) }}</div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                @foreach(['old' => 'Before', 'new' => 'After'] as $side => $label)
+                                                    <div class="rounded border px-2 py-1.5 {{ $side === 'old' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' }}">
+                                                        <div class="text-[10px] uppercase tracking-wide font-semibold mb-0.5 {{ $side === 'old' ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400' }}">{{ $label }}</div>
+                                                        <div class="text-gray-700 dark:text-gray-300 break-words whitespace-pre-line">{{ (is_array($change[$side]) ? collect($change[$side])->map(fn ($link) => ucfirst($link['platform'] ?? '').': '.($link['url'] ?? ''))->implode("\n") : $change[$side]) ?: '—' }}</div>
                                                     </div>
-                                                    <div class="rounded bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 px-2 py-1.5">
-                                                        <div class="text-[10px] uppercase tracking-wide text-green-700 dark:text-green-400 font-semibold mb-0.5">After</div>
-                                                        <div class="text-gray-700 dark:text-gray-300 break-words">
-                                                            {{ is_scalar($newValue) ? ($newValue ?: '—') : json_encode($newValue) }}
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                @endforeach
                                             </div>
-                                        @endforeach
-                                    </div>
-                                @endif
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
                         @empty
                             <p class="text-center text-sm text-gray-500 dark:text-gray-400 py-8">
-                                No edit history found for this creator.
+                                No recorded text changes. Link and photo changes made before December 31, 2026 weren't recorded, so check the profile itself.
                             </p>
                         @endforelse
                     </div>
@@ -1239,9 +1238,9 @@
                                 class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600">
                             Close
                         </button>
-                        <button type="button" wire:click="markReviewed({{ $reviewingCreatorId }})"
+                        <button type="button" wire:click="approveEdits({{ $reviewingCreatorId }})"
                                 class="px-4 py-2 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-md">
-                            Mark reviewed
+                            Approve edits
                         </button>
                     </div>
                 </div>

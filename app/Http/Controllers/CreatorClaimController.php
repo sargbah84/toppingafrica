@@ -146,8 +146,12 @@ class CreatorClaimController extends Controller
 
         $this->verifyTurnstile($request, 'submit_creator_claim');
 
+        // Photos and links live in other tables, so the model's change log misses them.
+        $old = $new = [];
+
         if ($request->hasFile('photo')) {
             $creator->addMediaFromRequest('photo')->toMediaCollection('profile_image');
+            [$old['photo'], $new['photo']] = ['', 'New photo uploaded'];
         }
 
         $creator->update([
@@ -156,6 +160,7 @@ class CreatorClaimController extends Controller
         ]);
 
         if ($request->has('social_links')) {
+            $oldLinks = $creator->linkSnapshot();
             $creator->socialLinks()->delete();
 
             foreach ($request->input('social_links', []) as $linkData) {
@@ -169,6 +174,18 @@ class CreatorClaimController extends Controller
                     'handle' => $linkData['handle'] ?? null,
                 ]);
             }
+
+            $newLinks = $creator->linkSnapshot();
+            $urls = fn (array $links) => collect($links)->map(fn ($link) => $link['platform'].' '.$link['url'])->sort()->values()->all();
+            if ($urls($oldLinks) !== $urls($newLinks)) {
+                [$old['social_links'], $new['social_links']] = [$oldLinks, $newLinks];
+            }
+        }
+
+        if ($new !== []) {
+            activity()->performedOn($creator)->causedBy($request->user())
+                ->withProperties(['old' => $old, 'attributes' => $new])
+                ->log('Creator updated photo or links');
         }
     }
 

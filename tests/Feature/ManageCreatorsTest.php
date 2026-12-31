@@ -356,4 +356,55 @@ class ManageCreatorsTest extends TestCase
     {
         $this->get('/creators/nasser-kizito')->assertStatus(301)->assertRedirect('/creators/rowan-melody');
     }
+
+    public function test_staff_review_and_approve_edits_to_a_live_profile(): void
+    {
+        $staff = $this->staff();
+        $owner = User::factory()->create(['name' => 'Ada Owner']);
+        $creator = $this->makeCreator(['user_id' => $owner->id, 'name' => 'Ada Beats', 'bio' => 'Old bio.', 'status' => 'published']);
+        $creator->socialLinks()->create(['platform' => 'instagram', 'url' => 'https://instagram.com/old', 'follower_count' => 900]);
+
+        $this->actingAs($owner)->post(route('creators.claim.update-as-owner', $creator->id), [
+            'bio' => 'New bio.',
+            'social_links' => [['platform' => 'tiktok', 'url' => 'https://tiktok.com/@new']],
+        ])->assertRedirect(route('dashboard'));
+        $this->assertTrue($creator->fresh()->pending_claim_edit);
+
+        // Staff edits aren't the owner's changes.
+        $this->actingAs($staff);
+        $creator->fresh()->update(['category' => 'Music']);
+
+        $page = Livewire::actingAs($staff)->test(ManageCreators::class)->set('filter', 'pending_edits')
+            ->call('openPreview', $creator->id)->assertSee('Review edits')
+            ->call('openReviewModal', $creator->id)
+            ->assertSet('previewingCreatorId', null)
+            ->assertSee('Old bio.')->assertSee('New bio.')
+            ->assertSee('Instagram: https://instagram.com/old')->assertSee('Tiktok: https://tiktok.com/@new');
+        $entries = $page->instance()->reviewActivities;
+        $this->assertEqualsCanonicalizing(['bio', 'social_links'], $entries->flatMap(fn ($entry) => array_keys($entry['changes']))->all());
+
+        // Links can be rolled back, follower counts included.
+        $page->call('rollbackActivity', $entries->first(fn ($entry) => isset($entry['changes']['social_links']))['activity']->id);
+        $this->assertSame([['https://instagram.com/old', 900]], $creator->socialLinks()->get()->map(fn ($link) => [$link->url, $link->follower_count])->all());
+
+        $page->call('approveEdits', $creator->id)->assertSet('showReviewModal', false);
+        $this->assertFalse($creator->fresh()->pending_claim_edit);
+        $this->assertSame('published', $creator->fresh()->status);
+
+        // The next review starts from the approval.
+        $page->call('openReviewModal', $creator->id);
+        $this->assertCount(0, $page->instance()->reviewActivities);
+    }
+
+    public function test_bulk_approve_covers_edits_to_live_profiles(): void
+    {
+        Mail::fake();
+        $creator = $this->makeCreator(['name' => 'Ada Beats', 'status' => 'published', 'pending_claim_edit' => true]);
+
+        Livewire::actingAs($this->staff())->test(ManageCreators::class)->set('filter', 'pending_edits')
+            ->set('selected', [(string) $creator->id])->call('bulkApprove');
+
+        $this->assertFalse($creator->fresh()->pending_claim_edit);
+        Mail::assertNothingQueued();
+    }
 }
