@@ -50,7 +50,8 @@ final class AccountEraser
             $user->contributorApplications()->get()->each->delete();
             $user->creatorSubmissions()->whereNotNull('post_id')->update(['notes' => null]);
 
-            // The activity log keeps old names and emails.
+            // The activity log keeps old names and emails, and the address of each login.
+            Activity::where('log_name', 'auth')->where('causer_type', $user->getMorphClass())->where('causer_id', $user->id)->update(['properties' => null]);
             Activity::where('subject_type', $user->getMorphClass())->where('subject_id', $user->id)->update(['properties' => null]);
             Activity::where('subject_type', (new Creator)->getMorphClass())->whereIn('subject_id', $creatorIds)
                 ->where('properties', 'like', '%contact_email%')->get()
@@ -74,6 +75,8 @@ final class AccountEraser
                 'bio' => null,
                 'website' => null,
                 'social_links' => null,
+                'country_code' => null,
+                'last_seen_at' => null,
             ])->saveQuietly(); // quietly: logging the change would record the old details
             $user->delete();
         });

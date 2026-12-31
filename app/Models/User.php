@@ -56,6 +56,7 @@ class User extends Authenticatable implements HasMedia, MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             'password' => 'hashed',
             'social_links' => 'array',
             'is_staff' => 'boolean',

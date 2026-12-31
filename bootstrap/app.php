@@ -4,6 +4,7 @@ use App\Http\Middleware\AuthenticateApiToken;
 use App\Http\Middleware\LogRequests;
 use App\Http\Middleware\RedirectGuestsToRegister;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrackUserPresence;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SecurityHeaders::class,
             LogRequests::class,
+            TrackUserPresence::class,
         ]);
 
         // Stateless API: no session/CSRF. Token auth is applied per-route

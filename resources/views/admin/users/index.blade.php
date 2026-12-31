@@ -32,12 +32,29 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="mt-2 sm:mt-0">
+                    <select name="country" aria-label="Country"
+                            class="block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6">
+                        <option value="">All Countries</option>
+                        @foreach($countries as $code => $label)
+                            <option value="{{ $code }}" @selected(request('country') === $code)>{{ $label }}</option>
+                        @endforeach
+                        <option value="unknown" @selected(request('country') === 'unknown')>Unknown</option>
+                    </select>
+                </div>
+                <div class="mt-2 sm:mt-0">
+                    <select name="sort" aria-label="Sort by"
+                            class="block w-full rounded-md border-0 py-1.5 text-gray-900 dark:text-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6">
+                        <option value="">Newest first</option>
+                        <option value="last_seen" @selected(request('sort') === 'last_seen')>Last seen first</option>
+                    </select>
+                </div>
                 <div class="mt-2 sm:mt-0 flex gap-2">
                     <button type="submit"
                             class="inline-flex items-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">
                         Filter
                     </button>
-                    @if(request('search') || request('role'))
+                    @if(request('search') || request('role') || request('country') || request('sort'))
                         <a href="{{ route('admin.users.index') }}"
                            class="inline-flex items-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-500 dark:text-gray-400 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">
                             Clear
@@ -48,13 +65,15 @@
         </div>
 
         {{-- Users Table --}}
-        <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden">
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50 dark:bg-gray-700">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">User</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Role</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Verified</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Country</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Last Seen</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Created</th>
                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Actions</th>
                     </tr>
@@ -103,6 +122,23 @@
                                     @endif
                                 </form>
                             </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+                                @if($user->country_code)
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <img src="{{ \App\Support\Country::flagUrl($user->country_code) }}" alt="" width="20" loading="lazy">
+                                        {{ \App\Support\Country::name($user->country_code) }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400 dark:text-gray-500">Unknown</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                                @if($user->last_seen_at)
+                                    <span title="{{ $user->last_seen_at->format('M d, Y g:i A') }}">{{ $user->last_seen_at->diffForHumans() }}</span>
+                                @else
+                                    Unknown
+                                @endif
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                 {{ $user->created_at->format('M d, Y') }}
                             </td>
@@ -132,7 +168,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+                            <td colspan="7" class="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
                                 No users found.
                             </td>
                         </tr>

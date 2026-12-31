@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccountEraser;
+use App\Support\Country;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -18,7 +19,7 @@ use Spatie\Permission\Models\Role;
 class UserController extends Controller
 {
     /**
-     * Display a listing of users with search, role filter, and pagination.
+     * Display a listing of users with search, role and country filters, and pagination.
      */
     public function index(Request $request): View
     {
@@ -37,10 +38,30 @@ class UserController extends Controller
             });
         }
 
-        $users = $query->latest()->paginate(15)->withQueryString();
+        $country = $request->string('country')->toString();
+        if ($country === 'unknown') {
+            $query->whereNull('country_code');
+        } elseif ($country !== '') {
+            $query->where('country_code', $country);
+        }
+
+        match ($request->input('sort')) {
+            'last_seen' => $query->orderByDesc('last_seen_at')->orderByDesc('id'),
+            default => $query->latest(),
+        };
+
+        $users = $query->paginate(15)->withQueryString();
         $roles = Role::orderBy('name')->get();
 
-        return view('admin.users.index', compact('users', 'roles'));
+        // Only countries that have users, most users first.
+        $countries = User::whereNotNull('country_code')
+            ->selectRaw('country_code, COUNT(*) as total')
+            ->groupBy('country_code')
+            ->orderByDesc('total')->orderBy('country_code')
+            ->pluck('total', 'country_code')
+            ->map(fn ($total, $code) => Country::name($code)." ({$total})");
+
+        return view('admin.users.index', compact('users', 'roles', 'countries'));
     }
 
     /**
