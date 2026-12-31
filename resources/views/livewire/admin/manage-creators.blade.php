@@ -208,15 +208,9 @@
                                     </button>
                                 @endif
                                 @if($creator->pending_claim_edit)
-                                    @if(in_array($creator->status, ['published', 'claimed'], true))
-                                        <button type="button" wire:click="approveEdits({{ $creator->id }})" title="Approve edits" aria-label="Approve edits by {{ $creator->name }}"
-                                                class="p-1.5 rounded text-green-600 hover:text-green-800 hover:bg-green-50 dark:text-green-400 dark:hover:text-green-300 dark:hover:bg-green-900/20">
-                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-                                        </button>
-                                    @endif
-                                    <button type="button" wire:click="openReviewModal({{ $creator->id }})" title="Review pending edits" aria-label="Review pending edits for {{ $creator->name }}"
-                                            class="p-1.5 rounded text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/20">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Zm3.75 11.625a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg>
+                                    <button type="button" wire:click="openReviewModal({{ $creator->id }})" title="Review and approve edits" aria-label="Review and approve edits by {{ $creator->name }}"
+                                            class="p-1.5 rounded text-green-600 hover:text-green-800 hover:bg-green-50 dark:text-green-400 dark:hover:text-green-300 dark:hover:bg-green-900/20">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
                                     </button>
                                 @endif
                                 <button type="button" wire:click="edit({{ $creator->id }})" title="Edit" aria-label="Edit {{ $creator->name }}"
@@ -1116,9 +1110,7 @@
                                         class="px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/30 rounded hover:bg-amber-200 dark:hover:bg-amber-900/50">Unpublish</button>
                                 @if($previewCreator->pending_claim_edit)
                                     <button type="button" wire:click="openReviewModal({{ $previewCreator->id }})"
-                                            class="px-3 py-1.5 text-xs font-semibold text-orange-800 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/30 rounded hover:bg-orange-200 dark:hover:bg-orange-900/50">Review edits</button>
-                                    <button type="button" wire:click="approveEdits({{ $previewCreator->id }})"
-                                            class="px-3 py-1.5 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700">Approve edits</button>
+                                            class="px-3 py-1.5 text-xs font-semibold text-white bg-green-600 rounded hover:bg-green-700">Review edits</button>
                                 @endif
                             @endif
                             <button type="button" wire:click="edit({{ $previewCreator->id }})"

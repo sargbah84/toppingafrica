@@ -375,9 +375,11 @@ class ManageCreatorsTest extends TestCase
         $creator->fresh()->update(['category' => 'Music']);
 
         $page = Livewire::actingAs($staff)->test(ManageCreators::class)->set('filter', 'pending_edits')
-            ->call('openPreview', $creator->id)->assertSee('Review edits')
+            // Approving is only offered once the changes are on screen.
+            ->assertSee('Review and approve edits')->assertDontSeeHtml('approveEdits(')
+            ->call('openPreview', $creator->id)->assertSee('Review edits')->assertDontSeeHtml('approveEdits(')
             ->call('openReviewModal', $creator->id)
-            ->assertSet('previewingCreatorId', null)
+            ->assertSet('previewingCreatorId', null)->assertSeeHtml('approveEdits(')
             ->assertSee('Old bio.')->assertSee('New bio.')
             ->assertSee('Instagram: https://instagram.com/old')->assertSee('Tiktok: https://tiktok.com/@new');
         $entries = $page->instance()->reviewActivities;
