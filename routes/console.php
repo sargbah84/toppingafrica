@@ -7,12 +7,16 @@ use App\Jobs\PublishScheduledPostsJob;
 use App\Jobs\ResearchContentIdeasJob;
 use App\Models\JobHistory;
 use App\Models\RequestLog;
+use App\Services\OpportunityDiscovery;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('scheduler:heartbeat')->everyMinute();
 
 Schedule::job(new FetchAfricaTrendsJob)->dailyAt('07:00')->timezone('Africa/Lagos');
 Schedule::job(new ResearchContentIdeasJob)->weeklyOn(1, '08:00')->timezone('Africa/Lagos');
+Schedule::call(fn () => OpportunityDiscovery::start(array_keys(config('opportunities.types'))))
+    ->weeklyOn(1, '09:00')->timezone('Africa/Lagos')->name('find-opportunities')
+    ->when(fn () => config('opportunities.weekly_search'));
 Schedule::job(new CleanupExpiredTrendsJob)->dailyAt('00:00')->timezone('Africa/Lagos');
 
 Schedule::job(new PublishScheduledPostsJob)->everyFiveMinutes()->withoutOverlapping();

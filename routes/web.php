@@ -8,6 +8,7 @@ use App\Http\Controllers\CreatorController;
 use App\Http\Controllers\CreatorSubmissionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SponsoredArticleController;
@@ -63,6 +64,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard/stats', [DashboardController::class, 'stats'])->name('dashboard.stats');
     Route::get('/dashboard/my-page', [DashboardController::class, 'myPage'])->name('dashboard.my-page');
     Route::get('/dashboard/boosts', [PromotionController::class, 'mine'])->name('dashboard.boosts');
+    Route::get('/dashboard/opportunities', [OpportunityController::class, 'index'])->name('dashboard.opportunities');
     Route::get('/dashboard/perks', [DashboardController::class, 'perks'])->name('dashboard.perks');
     Route::get('/dashboard/sponsored', [SponsoredArticleController::class, 'index'])->name('dashboard.sponsored');
 

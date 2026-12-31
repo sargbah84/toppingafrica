@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Creator;
 use App\Models\CreatorSubmission;
+use App\Models\Opportunity;
 use App\Models\Post;
 use App\Models\TechProduct;
 use App\Models\TechProductClaim;
@@ -105,6 +106,9 @@ class DashboardController extends Controller
             'canBoost' => $submissions->contains(fn (CreatorSubmission $s) => $s->isPublished()),
             'live' => $creators->where('status', 'published')->values(),
             'todo' => $todo,
+            'opportunities' => Opportunity::isOpenToCreators()
+                ? Opportunity::live()->get()->filter(fn (Opportunity $o) => $o->suits($creators))->count()
+                : 0,
         ];
     }
 

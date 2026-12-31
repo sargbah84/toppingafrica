@@ -150,6 +150,18 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('admin.opportunities.index') }}"
+                           class="{{ request()->routeIs('admin.opportunities.index') ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }} group flex gap-x-3 rounded-md p-2 text-sm font-semibold leading-6">
+                            <svg class="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.5a.56.56 0 0 1 1.04 0l2.12 5.11 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 0 1-.84.61L12 16.75l-4.72 2.88a.56.56 0 0 1-.84-.61l1.28-5.38-4.2-3.6a.56.56 0 0 1 .32-.99l5.52-.44 2.12-5.11Z"/>
+                            </svg>
+                            Opportunities
+                            @if($suggestedOpportunities = \App\Models\Opportunity::where('status', 'pending')->count())
+                                <span class="ml-auto rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white" title="Suggestions to review">{{ $suggestedOpportunities }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('admin.trends.index') }}"
                            class="{{ request()->routeIs('admin.trends.index') ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white' }} group flex gap-x-3 rounded-md p-2 text-sm font-semibold leading-6">
                             <svg class="h-6 w-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">

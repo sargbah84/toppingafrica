@@ -7,7 +7,7 @@
 
     Menu items are gated by Spatie role via $user->hasRole(). A regular
     user sees the MAIN + ACCOUNT sections. A creator additionally sees
-    the CREATOR section with their page, stats, boosts and perks.
+    the CREATOR section with their page, stats, opportunities, boosts and perks.
     Future roles (author, editor) will get their own sections
     when we build those surfaces.
 
@@ -36,12 +36,13 @@
                 Creator
             </div>
             <ul class="space-y-1">
-                @foreach([
+                @foreach(array_filter([
                     ['My page', 'dashboard.my-page', 'creators.claim.edit-as-owner'],
                     ['Stats', 'dashboard.stats', 'dashboard.stats'],
+                    \App\Models\Opportunity::isOpenToCreators() ? ['Opportunities', 'dashboard.opportunities', 'dashboard.opportunities'] : null,
                     ['Boosts', 'dashboard.boosts', 'dashboard.boosts'],
                     ['Perks', 'dashboard.perks', 'dashboard.perks'],
-                ] as [$label, $route, $activeOn])
+                ]) as [$label, $route, $activeOn])
                     <li>
                         <a href="{{ route($route) }}"
                            class="block px-3 py-2 rounded-md text-sm font-medium transition-colors

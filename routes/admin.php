@@ -20,6 +20,7 @@ use App\Livewire\Admin\Blog\ContentLab;
 use App\Livewire\Admin\ContributorApplications;
 use App\Livewire\Admin\CreatorSubmissions;
 use App\Livewire\Admin\ManageCreators;
+use App\Livewire\Admin\ManageOpportunities;
 use App\Livewire\Admin\ManagePromotions;
 use App\Livewire\Admin\ManageTechProducts;
 use App\Livewire\Admin\ManageTrends;
@@ -107,6 +108,9 @@ Route::prefix('admin')
 
         // African Tech Showcase
         Route::get('tech-products', ManageTechProducts::class)->name('tech-products.index');
+
+        // Opportunities for creators
+        Route::get('opportunities', ManageOpportunities::class)->name('opportunities.index');
 
         // Trends
         Route::get('trends', ManageTrends::class)->name('trends.index');

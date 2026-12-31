@@ -63,6 +63,17 @@
         </div>
     @endif
 
+    @if($overview['opportunities'])
+        @include('dashboard.partials.perk-card', [
+            'title' => 'Opportunities for you',
+            'body' => $overview['opportunities'] === 1
+                ? 'There is 1 open opportunity that fits your page.'
+                : "There are {$overview['opportunities']} open opportunities that fit your page.",
+            'action' => 'See opportunities',
+            'url' => route('dashboard.opportunities'),
+        ])
+    @endif
+
     @if($overview['canBoost'])
         @include('dashboard.partials.perk-card', [
             'title' => 'Boost a release',
